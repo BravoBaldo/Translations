@@ -1,0 +1,398 @@
+---
+number-sections: false
+---
+
+# Notazione {.unnumbered}
+
+<!-- Volume I notation chapter (standalone; the former core/extension partials are inlined here). -->
+
+I sistemi di machine learning abbracciano il *machine learning* (informatica e statistica) e i *sistemi* (architettura e hardware). Ciascun campo ha sviluppato la propria notazione in modo indipendente e molti simboli hanno significati diversi a seconda delle comunità e delle pubblicazioni. Questa sovrapposizione crea una reale confusione quando le discipline si fondono. La notazione seguente distingue le grandezze utilizzate in entrambi i campi.
+
+Consideriamo una semplice affermazione: *"Aumentare $\BatchSize$ migliora il throughput."* Per un ricercatore di ML, $\BatchSize$ indica la dimensione del batch. Per un ingegnere hardware, $\Glyph{B}$ indica la larghezza di banda. Entrambe le interpretazioni sono corrette nei rispettivi campi, ma nei sistemi di machine learning abbiamo bisogno di entrambi i concetti nella stessa equazione, motivo per cui è necessaria una convenzione unica e coerente.
+
+## La "Iron Law" dei Sistemi ML {#sec-notation-conventions-iron-law-ml-systems-ce9d .unlisted}
+
+Attraverso gli assi Dati · Algoritmo · Macchina (D·A·M), il tempo di esecuzione è dato dal prodotto della scala del carico di lavoro, delle operazioni algoritmiche per campione e del tempo macchina effettivo per operazione:
+
+$$\Time = \underbrace{\left(\frac{\text{Samples}}{\text{Task}}\right)}_{\text{Data}} \times \underbrace{\left(\frac{\text{FLOPs}}{\text{Sample}}\right)}_{\text{Algorithm}} \times \underbrace{\left(\frac{\text{Seconds}}{\text{FLOP}}\right)}_{\text{Machine}}$$
+
+dove i primi due fattori si moltiplicano per impostare il numero totale di operazioni in virgola mobile $\Operations$. Per le fasi di esecuzione serializzate su hardware fisico, la scomposizione del modo in cui la macchina esegue tali operazioni fornisce la decomposizione delle prestazioni a tre termini della "Iron Law". Ogni variabile è scelta deliberatamente per evitare conflitti con la terminologia standard di ML:
+
+$$\Time = \underbrace{\frac{\DataVolume}{\Bandwidth}}_{\text{Memory Time}} + \underbrace{\frac{\Operations}{\PeakRate \cdot \EfficiencyHw}}_{\text{Compute Time}} + \underbrace{\Latency}_{\text{Latency Overhead}}$$
+
+::: {tbl-colwidths="[8,12,8,72]"}
+
+| **Simbolo** | **Definizione** | **Unità** | **Note** |
+|:--------------------|:-------------------|:---------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **$\Time$** | **Tempo di Esecuzione** | secondi | Tempo totale di esecuzione nella decomposizione delle prestazioni secondo la "iron-law" [legge di ferro]. |
+| **$\DataVolume$** | **Volume Dati** | byte | **Evita collisioni con $\DatasetSize$ (Dimensione del Dataset)**. Nelle leggi di scalatura e nel prodotto D·A·M, $\DatasetSize$ conta i campioni di training logici o i token. Qui abbiamo bisogno di byte fisici spostati attraverso la memoria. L'indice serve a disambiguare. |
+| **$\Bandwidth$** | **Larghezza di Banda** | byte/s | **Evita collisioni con $\BatchSize$ (Dimensione del Batch)**. La letteratura sui sistemi spesso usa $\Glyph{B}$ per la larghezza di banda, mentre la letteratura sul ML usa spesso $\BatchSize$ per la dimensione del batch. La notazione preserva la convenzione del ML. |
+| **$\Operations$** | **Operazioni** | FLOP | Operazioni in virgola mobile totali, il prodotto di $\text{Samples/Task}$ e $\text{FLOPs/Sample}$. Pulito [clean] nelle equazioni (rispetto a "$\text{Ops}$"). |
+| **$\PeakRate$** | **Peak Rate** | FLOP/s | **Evita collisioni con $\Parameters$ (Parameters)**. Le presentazioni Roofline spesso utilizzano $\Glyph{P}$ per le prestazioni, mentre la letteratura ML usa comunemente $\Parameters$ per il conteggio dei parametri. La notazione preserva la convenzione ML. |
+| **$\EfficiencyHw$** | **Efficienza** | — | Utilizzo dell'hardware $(0 \le \EfficiencyHw \le 1)$. Misura l'utilizzo dell'unità di calcolo nella decomposizione a tre termini, o l'utilizzo dei FLOP del modello end-to-end quando il movimento dei dati e l'overhead sono inclusi nella legge di addestramento a termine singolo (@sec-model-training). Evita collisioni con il tasso di apprendimento $(\LearningRate)$. |
+| **$\Latency$** | **Latenza** | secondi | **Evita collisioni con $\LossFunction$ (Loss)**. Tempo di overhead fisso (avvio del kernel, RTT di rete). L'indice inferiore [pedice] distingue dalla funzione di perdita. |
+
+:::
+
+### Perché queste scelte sono importanti {#sec-notation-conventions-choices-matter-0c16}
+
+Senza una notazione accurata, le frasi diventano ambigue:
+
+> *"Ridurre $\DatasetSize$ migliora le prestazioni."*
+
+La frase ha due possibili interpretazioni:
+
+- Ridurre la **dimensione del dataset** (meno campioni di training) può velocizzare l'addestramento ma potrebbe ridurre l'accuratezza.
+- Ridurre il **volume di dati spostato** (ad esempio, tramite compressione o quantizzazione) può velocizzare l'inferenza, con effetti sull'accuratezza che dipendono dalla tecnica e dalla calibrazione.
+
+Con la nostra notazione, possiamo scrivere in modo preciso ed eliminare questa ambiguità, in modo che un'affermazione come *"$\Bandwidth$ limita la velocità di trasmissione"* abbia una sola interpretazione:
+
+> *"La riduzione di $\DataVolume$ tramite la quantizzazione da FP32 a INT8 riduce il traffico di memoria dei parametri a un quarto, mentre $\DatasetSize$ (dati di training) rimane invariato."*
+
+### Varianti con indice {#sec-notation-conventions-subscripted-variants}
+
+La radice indica la quantità, mentre il pedice verticale indica la sua istanza. La convenzione distingue grandezze strettamente correlate:
+
+- $\DiskBandwidth$, $\NetworkBandwidth$, $\AcceleratorMemoryBandwidth$: larghezza di banda in tre punti del percorso dati
+- $\DataVolume$, $\PeakRate$, $\Latency$, $\EfficiencyHw$: termini di "iron-law" [riferimento], ciascuno separato da un simbolo ML comune
+- $\EnergyPerByteMoved$, $\EnergyPerOperation$, $\TotalEnergy$: un budget energetico suddiviso in componenti
+
+L'indice inferiore identifica il punto in cui si applica la misurazione. La larghezza di banda del disco e dell'acceleratore differiscono di ordini di grandezza, quindi una larghezza di banda riportata è significativa solo se i lettori sanno dove è stata misurata.
+
+<!-- Volume I extension: the degradation equation. It holds tau and lambda in their Volume I meanings. -->
+## L'Equazione di Degradazione {#sec-notation-conventions-degradation-equation-ad12 .unlisted}
+
+Mentre la "iron law" tiene traccia del tempo di esecuzione, l'equazione di degrado tiene traccia di come lo spostamento della distribuzione in tempo reale erode l'accuratezza del modello come approssimazione adattata ai risultati osservati in un intervallo limitato. La sola divergenza non determina se l'accuratezza aumenta o diminuisce, quindi stima $\FittedSensitivity$ dai risultati etichettati. Alcuni simboli qui sotto, come $\ResponseThreshold$, compaiono nel testo del capitolo anziché nell'equazione.
+$$\AccuracyAfterDeployment(\DeploymentAge) \approx \InitialAccuracy - \FittedSensitivity \cdot \StatisticalDivergence$$
+
+::: {tbl-colwidths="[10,20,13,57]"}
+
+| **Simbolo** | **Definizione** | **Tipo o unità** | **Note** |
+|:-----------------------------------------------|:------------------------------------------|:-----------------|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **$\AccuracyAfterDeployment(\DeploymentAge)$** | **Accuratezza al Tempo $\DeploymentAge$** | Scalare | Accuratezza del modello dopo che il modello è stato distribuito per un periodo di tempo pari a $\DeploymentAge$. |
+| **$\InitialAccuracy$** | **Accuratezza Iniziale** | Scalare | Accuratezza del modello al momento dell'implementazione. |
+| **$\FittedSensitivity$** | **Sensibilità Stimata** | Scalare | Coefficiente locale stimato dai risultati su un intervallo specificato; non è una costante universale. *(Non lunghezza d'onda.)* |
+| **$\CurrentDistribution$** | **Distribuzione Corrente** | Distribuzione | Distribuzione dei dati al tempo $\DeploymentAge$. *(Non parametri: utilizzare $\Parameters$ per il conteggio dei parametri.)* |
+| **$\TrainingDistribution$** | **Distribuzione del Training** | Distribuzione | Distribuzione dei dati al momento del training. |
+| **$\StatisticalDivergence$** | **Divergenza Statistica** | Scalar $\ge 0$ | Misura quanto $\CurrentDistribution$ si è discostata da $\TrainingDistribution$. Scelte comuni: divergenza KL, variazione totale, Wasserstein. *(Calligrafico per evitare collisioni con $\DatasetSize$ = dimensione del dataset).* |
+| **$\ResponseThreshold$** | **Soglia di Risposta** | Scalare $> 0$ | Soglia operativa per l'indagine; non attiva automaticamente il riaddestramento. Lo stesso simbolo indica la soglia di decisione di un classificatore. |
+| **$\DivergenceMeasure$** | **Misura di Divergenza** | Funzione | Funzione di divergenza che misura quanto una distribuzione di probabilità si discosta da un'altra, senza specificare la misura esatta. |
+| **$\KolmogorovSmirnovStatistic$** | **Statistica di Kolmogorov-Smirnov** | Adimensionale | Statistica di Kolmogorov-Smirnov a due campioni, la massima differenza assoluta tra due funzioni di distribuzione cumulativa empiriche. |
+| **$\TrainingEmpiricalCdf$** | **Funzione CDF ["Cumulative Distribution Function" = funzione di ripartizione] Empirica di Training** | Funzione | Funzione di distribuzione cumulativa empirica di una caratteristica nel campione di training-baseline. |
+| **$\MonitoredFeatureLevel$** | **Monitored Feature Level [Livello della caratteristica monitorata]** | Variabile | Un valore di una "feature" [caratteristica] monitorata, ovvero l'argomento in base al quale viene valutata la sua distribuzione o funzione di distribuzione cumulativa empirica. La variabile di massimizzazione della statistica di Kolmogorov-Smirnov. |
+| **$\ServingEmpiricalCdf$** | **CDF Empirica di Riferimento** | Funzione | Funzione di distribuzione cumulativa empirica di una feature nel campione di riferimento corrente. |
+| **$\KolmogorovSmirnovCriticalThreshold$** | **Soglia critica di Kolmogorov Smirnov** | Adimensionale | Soglia critica che la statistica di Kolmogorov-Smirnov a due campioni deve superare per rifiutare distribuzioni uguali a un dato livello di significatività. |
+| **$\DriftTestSampleSize$** | **Dimensione del Campione per il Test di Deriva** | Intero | Numero di osservazioni in uno dei due campioni confrontati in un test di deriva a due campioni. |
+| **$\KlDivergence$** | **Divergenza KL** | Funzione | Divergenza di Kullback-Leibler, ovvero la lunghezza di codice aggiuntiva prevista per la codifica di una distribuzione con un codice progettato per un'altra. |
+| **$\ShannonEntropy$** | **>Entropia di Shannon** | bit o nat | Incertezza media di una distribuzione di probabilità, ovvero il logaritmo negativo della probabilità prevista dei suoi risultati. L'unità di misura è definita dalla base del logaritmo: base 2: bit, logaritmo naturale: nat. |
+| **$\PopulationStabilityScore$** | **Population Stability Index** | Adimensionale | Indice di stabilità della popolazione che misura lo spostamento della distribuzione tra i bin dell'istogramma. |
+
+:::
+
+## Il corollario Energetico {#sec-notation-conventions-energy-corollary-a1da .unlisted}
+
+Oltre al tempo di esecuzione e all'accuratezza, i costi effettivi per byte spostato e per operazione forniscono la seguente approssimazione per l'energia del carico di lavoro. I simboli nella tabella seguente separano l'energia di spostamento dei dati dall'energia aritmetica ed elencano le quantità a livello di circuito che governano la potenza dinamica:
+$$\TotalEnergy \approx \DataVolume \times \EnergyPerByteMoved + \Operations \times \EnergyPerOperation$$
+
+::: {tbl-colwidths="[10,25,15,50]"}
+
+| **Simbolo** | **Definizione** | **Unità** | **Note** |
+|:---------------------------|:--------------------------|:------------|:--------------------------------------------------------------------------------------------------------------------------------------|
+| **$\TotalEnergy$** | **Energia Totale** | joules | Energia totale consumata da un Carico di lavoro di ML, scomposto in termini di spostamento di dati e calcolo. |
+| **$\EnergyPerByteMoved$** | **Energia per Byte Spostato** | joules/byte | Costo effettivo dello spostamento; l'energia totale dipende anche dai byte spostati e dalle operazioni eseguite. |
+| **$\EnergyPerOperation$** | **Energia per Operazione** | joules/FLOP | Costo energetico di una singola operazione aritmetica. |
+| **$\SwitchedCapacitance$** | **Capacità Commutata** | farad | Capacità dei fili e dei gate che un circuito carica quando commuta. |
+| **$\SupplyVoltage$** | **Tensione di Alimentazione** | volt | Tensione di alimentazione che alimenta un circuito digitale; la quantità di tensione dinamica e la frequenza di scalatura vengono ridotte. |
+| **$\ClockFrequency$** | **Frequenza di Clock** | hertz | Frequenza di clock di un processore, che determina il numero di cicli di commutazione al secondo. |
+| **$\ClusterPower$** | **Potenza del Cluster** | watt | Potenza assorbita da un cluster di training, inclusi acceleratori e host. La potenza media moltiplicata per il tempo di training fornisce l'energia di training. |
+| **$\DevicePower$** | **Potenza del Dispositivo** | watt | Potenza elettrica assorbita da un dispositivo. Integrata nel tempo, fornisce l'energia del dispositivo. |
+| **$\DynamicPower$** | **Potenza Dinamica** | watt | Potenza assorbita da un chip durante la commutazione dei suoi transistor, proporzionale alla capacità commutata, al quadrato della tensione di alimentazione e alla frequenza di clock. |
+| **$\AveragePower$** | **Potenza Media** | watt | Potenza assorbita, calcolata come media su un periodo specificato. |
+
+:::
+
+## Notazione per il Deep Learning {#sec-notation-conventions-deep-learning-notation-b40d .unlisted}
+
+Questo libro segue le convenzioni standard del deep learning [@goodfellow2016deep] con una disambiguazione esplicita per le variabili di sistema. Laddove i simboli standard del deep learning entrerebbero in conflitto con l'hardware o le quantità di servizio, la tabella seguente assegna simboli distinti e specifica esplicitamente la regola di disambiguazione.
+
+::: {tbl-colwidths="[10,20,13,57]"}
+
+| **Simbolo** | **Definizione** | **Tipo o unità** | **Note** |
+|:-----------------------------------------|:------------------------------------------|:--------------------------------|:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **$\BatchSize$** | **Dimensione del Batch** | Intero | Numero di esempi raggruppati in un batch di training o di inferenza. *(Mai la larghezza di banda.)* |
+| **$\Parameters$** | **Conteggio dei Parametri** | Intero | Numero totale di parametri scalari del modello, inclusi pesi e bias. *(Non utilizzare mai il valore massimo di FLOP/s.)* |
+| **$\DatasetSize$** | **Dimensione del Dataset** | Intero | Numero di campioni di addestramento o token. *(Non utilizzare mai il volume dei dati in byte, ma $\DataVolume$.)* |
+| **$\SequenceLength$** | **Lunghezza della Sequenza** | Intero | Numero di token o intervalli di tempo in una sequenza di input. |
+| **$\HiddenDimension$** | **Dimensione Nascosta** | Intero | Dimensione del vettore di stato nascosto di un layer o di una rappresentazione. |
+| **$\LayerInputWidth$** | **Larghezza di Input del Layer** | Intero | Numero di feature di input in un layer. |
+| **$\LayerOutputWidth$** | **Larghezza di Output del Layer** | Intero | Numero di feature di output in un layer. |
+| **$\AttentionHeadDimension$** | **dimensione della "Attention Head"** | Intero | Dimensione nascosta per ogni "head" [testa] di attenzione nei layer di attenzione. |
+| **$\LayerCount$** | **Numero di Layer** | Intero | Numero totale di layer in una rete neurale. |
+| **$\AttentionHeadCount$** | **Numero di "Attention Head"** | Intero | Numero di head di attenzione in un layer di attenzione multi-head. |
+| **$\KvHeadCount$** | **Number of "Key-Value Head"** | Intero | Numero di coppie chiave-valore nell'attenzione a query raggruppate o a query multiple. |
+| **$\LayerIndex$** | **Indice del Layer** | Intero | Indice per un layer. Utilizzare al posto di $\Glyph{L}$ senza indice quando si indicizzano i layer, poiché $\Glyph{L}$ entra in conflitto con la funzione di perdita e la latenza. Un indice numerico indica invece una norma ($\ell_1$, $\ell_2$). |
+| **$\LossFunction$** | **Funzione Loss** | Scalare | La funzione obiettivo minimizzata durante l'addestramento. |
+| **$\LearningRate$** | **Tasso di Apprendimento** | Scalare | Passo dell'ottimizzatore. *(Non utilizzare mai la modalità bare per l'efficienza hardware: usare $\EfficiencyHw$.)* |
+| **$\ModelParameters$** | **Parametri del Modello** | Vettore | Tutti i parametri del modello apprendibili, trattati come un vettore. |
+| **$\LossGradient$** | **Gradiente** | Vettore | Gradiente della funzione di perdita rispetto ai parametri, $\nabla_{\ModelParameters} \LossFunction$; l'indice $\OptimizerStepIndex$ indica il passo dell'ottimizzatore. |
+| **$\InputDistribution$** | **Distribuzione** | Massa/densità di probabilità | Distribuzione per una variabile casuale. Utilizzare $\ProbabilityFunction(\cdot)$ in minuscolo per le distribuzioni generiche al fine di evitare conflitti con $\Parameters$ (conteggio dei parametri). |
+| **$\ConditionalDistribution$** | **Distribuzione Condizionale** | Probabilità/densità condizionale | Utilizzare questo formato per le relazioni generiche tra etichette; riservare $\TrainingDistribution$ e $\CurrentDistribution$ per le distribuzioni di training/correnti dell'analisi di drift. |
+| **$\PredictedOutput$** | **Output Previsto** | Vettore | Output di un modello per un esempio, come le probabilità di classe; $\LabelVector$ è il vettore delle etichette. |
+| **$\DistillationTemperature$** | **Temperatura di Distillazione** | Adimensionale | Temperatura softmax nella distillazione della conoscenza. È adimensionale, a differenza del tempo di esecuzione. |
+| **$\Pr(\Glyph{E})$** | **Probabilità di Evento** | Probabilità | Probabilità di un evento $\Glyph{E}$. Da utilizzare per istruzioni di evento come $\Pr(\text{batch}=0)$; utilizzare $\InputDistribution$ e $\ConditionalDistribution$ per le distribuzioni. |
+| **$\TrainingCompute$** | **Calcolo dell'Addestramento** | FLOP | Numero totale di operazioni in virgola mobile necessarie per l'addestramento del modello. |
+| **$\ExampleLabel$** | **Etichetta di Esempio** | Variabile casuale | L'etichetta associata a un input, trattata come una variabile casuale. |
+| **$\ModelInput$** | **Input del Modello** | Variabile casuale | Input di un esempio, ovvero i dati che un modello riceve per produrre una previsione. |
+| **$\FiniteChange$** | **Variazione Finita** | Operatore | Variazione finita della quantità che antepone, tra due stati, configurazioni o punti nel tempo. Operatore prefisso, come nel rapporto tra variazione di accuratezza e variazione del costo di calcolo. |
+| **$\BatchIndex$** | **Indice del Batch** | Indice | Posizione di un batch nella sequenza fornita da un caricatore di dati o al runtime. |
+| **$\ProbabilityFunction$** | **Funzione di Probabilità** | Funzione | Funzione di massa o di densità di probabilità di una variabile casuale, applicata al suo argomento. |
+| **$\ImageHeight$** | **Altezza dell'Immagine** | Intero | Numero di righe di pixel in un'immagine o nella sua maschera di segmentazione. |
+| **$\ImageWidth$** | **Larghezza dell'Immagine** | Intero | Numero di colonne di pixel in un'immagine o nella sua maschera di segmentazione. |
+| **$\ModelWeight$** | **Peso del Modello** | Adimensionale | Valore di un peso apprendibile di un modello, come ad esempio il peso di un input di un neurone. |
+| **$\LayerInputComponent$** | **Componente di Input del Layer** | Adimensionale | Un componente, o feature, del vettore di input di un layer. |
+| **$\InputFeatureVector$** | **Vettore delle Feature di Input** | Vettore | Vettore delle feature di input di un esempio, scritto come vettore riga. |
+| **$\NeuronBias$** | **Bias del Neurone** | Adimensionale | Termine di bias aggiunto alla somma ponderata di un neurone. Indicizzato per neurone: $\NeuronBias_j$. |
+| **$\NeuronPreactivation$** | **Preattivazione del Neurone** | Adimensionale | Preattivazione di un neurone, ovvero la somma dei suoi input ponderati più il bias prima della funzione di attivazione. Nello strato di output, $\NeuronPreactivation_j$ rappresenta il logit per una classe, argomento della funzione softmax. |
+| **$\ActivationFunction$** | **Funzione di Attivazione** | Funzione | Funzione di attivazione di un neurone o di un layer, applicata elemento per elemento alla preattivazione. L'apice del layer ne identifica il layer (f^{(l)}); f' ne indica la derivata. |
+| **$\WeightVector$** | **Vettore dei Pesi** | Vettore | Vettore dei pesi di un neurone, un peso per input. |
+| **$\PredictedOutputComponent$** | **Componente di Output Previsto** | Adimensionale | Un elemento della previsione di un modello, come ad esempio la probabilità prevista per una classe. |
+| **$\WeightMatrix$** | **Matrice dei Pesi** | Matrice | Matrice dei pesi appresi per cui un layer moltiplica il suo input, oppure il tensore kernel di un layer convoluzionale. |
+| **$\ActivationInput$** | **Input di Attivazione** | Adimensionale | Argomento scalare a cui viene applicata una funzione di attivazione nella sua formula di definizione. |
+| **$\SigmoidFunction$** | **Funzione Sigmoide** | Funzione | Funzione sigmoide logistica, uno su uno più e elevato a meno x. Mappa qualsiasi input reale all'intervallo aperto (0, 1). |
+| **$\ClassCount$** | **Conteggio Classi** | Intero | Numero di classi che un classificatore distingue, o voci del vocabolario a cui assegna un punteggio, lunghezza del suo output softmax. |
+| **$\PreactivationVector$** | **Vettore di Preattivazione** | Vettore | Vettore di preattivazione di un layer, ad esempio il vettore logit del layer di output. |
+| **$\BiasVector$** | **Vettore di Bias** | Vettore | Vettore dei bias appresi che un layer aggiunge alle sue somme ponderate, uno per neurone o canale di output. Diffuso in tutto il batch. |
+| **$\LayerWidth$** | **Larghezza del Layer** | Intero | Numero di unità nel layer in una data posizione della rete, con $\LayerWidth_0$ che rappresenta la larghezza dell'input. Indicizzato in base alla posizione del layer. |
+| **$\ActivationVector$** | **Vettore di Attivazione** | Vettore | Vettore di attivazione di un layer per un esempio. |
+| **$\ActivationMatrix$** | **Matrice di Attivazione** | Matrice | Matrice di attivazione di un layer per un batch, un esempio per riga. |
+| **$\LabelVector$** | **Vettore di Etichette** | Vettore | Etichetta vera di un esempio scritta come vettore, ad esempio un vettore di classi one-hot. |
+| **$\ModelPredictor$** | **Predittore del Modello** | Funzione | Modello addestrato visto come una funzione che mappa un input alla sua previsione. |
+| **$\PreactivationMatrix$** | **Matrice di Preattivazione** | Matrice | Matrice di preattivazione di un layer per un batch, un esempio per riga. |
+| **$\LayerInputMatrix$** | **Matrice di Input del Layer** | Matrice | Input per un layer in formato matrice, una riga per esempio o token, oppure un'immagine a canale singolo. |
+| **$\ClassIndex$** | **Indice della classe** | Indice | Indice di una classe di output. |
+| **$\InputChannelCount$** | **Numero di Canali di Input** | Intero | Numero di canali nella mappa delle feature letta da un layer convoluzionale. |
+| **$\KernelSize$** | **Dimensione del Kernel** | Intero | Lunghezza del lato, in posizioni di input, di un kernel di convoluzione quadrato. |
+| **$\HiddenActivation$** | **Attivazione Nascosta** | Vettore | Vettore di attivazione che un layer nascosto produce e passa a quello successivo. |
+| **$\OutputChannelCount$** | **Numero di Canali di Output** | Intero | Numero di canali, uno per filtro, nella mappa delle feature prodotta da un layer convoluzionale. |
+| **$\LayerFunction$** | **Funzione del Layer** | Funzione | Funzione calcolata da un layer, un operatore o una cella ricorrente, che mappa gli input agli output. |
+| **$\LayerInputVector$** | **Vettore di Input del Laye** | Vettore | Vettore delle attivazioni che un layer riceve in input. |
+| **$\FeatureMapHeight$** | **Altezza della FeatureMap** | Intero | Altezza, in pixel, dell'immagine o della feature map letta da un layer convoluzionale. |
+| **$\FeatureMapWidth$** | **Larghezza della FeatureMap** | Intero | Larghezza, in pixel, dell'immagine o della feature map letta da un layer convoluzionale. |
+| **$\OutputFeatureMapHeight$** | **Altezza della FeatureMap di Output** | Intero | Numero di righe di output prodotte da una convoluzione. |
+| **$\OutputFeatureMapWidth$** | **Larghezza della Mappa delle Feature di Output** | Intero | Numero di colonne di output prodotte da una convoluzione. |
+| **$\AttentionQueryMatrix$** | **Matrice delle Query di Attenzione** | Matrice | Matrice di vettori di query, una riga per token, in un layer di attenzione. |
+| **$\AttentionKeyMatrix$** | **Matrice delle Chiavi di Attenzione** | Matrice | Matrice di vettori chiave, una riga per token, in un layer di attenzione. |
+| **$\AttentionValuesMatrix$** | **Matrice dei Valori di Attenzione** | Matrice | Matrice di vettori di valori, una riga per token, che i pesi di attenzione combinano nell'output. |
+| **$\AttentionWeightMatrix$** | **Matrice dei Pesi di Attenzione** | Matrice | Matrice dei pesi di attenzione, calcolata tramite softmax riga per riga dei punteggi scalati delle chiavi di query. |
+| **$\IdentityMatrix$** | **Matrice di Identità** | Matrice | Matrice quadrata con 1 sulla diagonale e zeri altrove. La dimensione è determinata dal contesto. |
+| **$\MiniBatchSet$** | **Mini Batch Set** | Set | Set di esempi elaborati insieme come un mini-batch. |
+| **$\NormalizationScale$** | **Scala di Normalizzazione** | Adimensionale | Fattore appreso per cui un layer di normalizzazione moltiplica ogni attivazione normalizzata. |
+| **$\NormalizationScaleVector$** | **Vettore di Scala di Normalizzazione** | Vettore | Vettore dei fattori appresi per canale o per feature per cui un layer di normalizzazione moltiplica il suo output normalizzato. |
+| **$\NormalizationShiftVector$** | **Vettore di Spostamento di Normalizzazione** | Vettore | Vettore degli offset appresi per canale o per feature che un layer di normalizzazione aggiunge al suo output scalato. |
+| **$\TraceIntermediateVariable$** | **Variabile Intermedia di Traccia [trace]** | Adimensionale | Variabile intermedia nella traccia di valutazione di un programma differenziato, il suo valore primario. |
+| **$\TraceIntermediateAdjoint$** | **Traccia Aggiunta Intermedia** | Adimensionale | Aggiunto in modalità inversa di una variabile intermedia, la derivata dell'output rispetto ad essa. |
+| **$\FunctionInputVector$** | **Vettore di Input della Funzione** | Vettore | Vettore che un layer o una funzione differenziata prende in input. |
+| **$\FunctionInputDimension$** | **Dimensione di Input della Funzione** | Intero | Numero di input di una funzione differenziata, il numero di colonne del suo Jacobiano. |
+| **$\FunctionInputElement$** | **Elemento di Input della Funzione<** | Adimensionale | Un elemento del vettore di input di un layer o di una funzione elemento per elemento. |
+| **$\MatrixRowIndex$** | **Indice di Riga della Matrice** | Indice | Posizione di una riga all'interno di una matrice. |
+| **$\MatrixColumnIndex$** | **Indice di Colonna della Matrice** | Indice | Indice di colonna di un elemento della matrice. |
+| **$\AttentionScoreMatrix$** | **Matrice dei Punteggi di Attenzione** | Matrice | Matrice dei punteggi di attenzione, ovvero i prodotti scalari scalati di ogni query con ogni chiave prima della funzione softmax. |
+| **$\SoftmaxInputVector$** | **Vettore di Input della Funzione Softmax** | Vettore | Vettore dei punteggi che una funzione softmax online normalizza blocco per blocco. |
+| **$\SoftmaxRunningMaximum$** | **Massimo Softmax in Esecuzione** | Adimensionale | Il punteggio più alto visto finora in un blocco della funzione softmax online, sottratto prima dell'esponenziazione. Gli apici (1), (2) indicano il blocco a cui si riferiscono. |
+| **$\SoftmaxNormalizer$** | **Normalizzatore Softmax** | Adimensionale | Somma degli esponenziali traslati al massimo di una riga o di un blocco softmax, denominatore softmax, mantenuto come somma progressiva dal softmax online. Non corrisponde al logit z della classe descritto nell'appendice dell'algoritmo. |
+| **$\AttentionHeadOutput$** | **Output dell'Attention Head** | Matrice | Output di un singolo Attention Head prima della proiezione dell'output, ovvero i pesi di attenzione applicati alla matrice dei valori. Distinto dal risultato della proiezione dell'output di un intero layer di attenzione. |
+| **$\DataScalingExponent$** | **Esponente di Scalatura dei Dati** | Adimensionale | Esponente di legge di potenza stimato al quale la perdita diminuisce all'aumentare del dataset di training o del numero di token. |
+| **$\DerivativeOperator$** | **Operatore di derivazione** | Operatore | Operatore differenziale d utilizzato in una derivata ordinaria. |
+| **$\OptimizerStepIndex$** | **Indice del Passo dell'Ottimizzatore** | Indice | Posizione di un aggiornamento dell'ottimizzatore nella sequenza di passi di addestramento. |
+| **$\EpochCount$** | **Numero di Epoche** | Intero | Numero di passaggi completi che un'esecuzione di addestramento effettua sul suo dataset. Il carico di lavoro di addestramento è proporzionale al numero di passaggi per la dimensione del dataset. |
+| **$\OutputLogit$** | **Logit di Output** | Adimensionale | Punteggio grezzo che un modello restituisce per una classe prima della funzione softmax. |
+| **$\InputResolution$** | **Risoluzione di Input** | Intero | Risoluzione dell'immagine di input di un modello convoluzionale. L'indice 0 indica il modello base nella scalatura composta. |
+| **$\QuantizationScale$** | **Scala di Quantizzazione** | Variabile | Passo di valore reale tra livelli interi adiacenti di un quantizzatore uniforme. |
+| **$\QuantizedIntegerCode$** | **Codice Intero Quantizzato** | Intero | Codice intero che un quantizzatore assegna a un valore reale. |
+| **$\LayerWeightEntry$** | **Peso del Layer** | Adimensionale | Un elemento scalare della matrice dei pesi di un layer, identificato dall'apice del layer e dagli indici di riga e colonna. |
+| **$\WeightMatrixEntry$** | **Entità della Matrice dei Pesi** | Adimensionale | Un elemento di una matrice dei pesi in una data riga e colonna; in corsivo perché è uno scalare. |
+| **$\FusedConvolutionWeight$** | **Peso di Convoluzione Fusa** | Adimensionale | I pesi di convoluzione dopo la successiva normalizzazione batch vengono incorporati, in modo che l'inferenza esegua un solo strato anziché due. |
+| **$\QuantizerInput$** | **Input del Quantizzatore** | Variabile | Valore reale a precisione completa, un peso o un'attivazione, che un quantizzatore mappa a un codice intero. Unità: unità del tensore quantizzato. |
+| **$\ClippingRangeLowerBound$** | **Limite inferiore dell'intervallo di troncamento [Clipping]** | Variabile | Estremità inferiore dell'intervallo di valori reali rappresentato da un quantizzatore, al di sotto della quale i valori vengono troncati. La calibrazione la stima. |
+| **$\ClippingRangeUpperBound$** | **Limite Superiore dell'Intervallo di Troncamento** | Variabile | Estremità superiore dell'intervallo di valori reali rappresentato da un quantizzatore, al di sopra della quale i valori vengono troncati. |
+| **$\QuantizationBitWidth$** | **Larghezza in Bit della Quantizzazione** | Intero | Numero di bit in ciascun codice intero prodotto da un quantizzatore. |
+| **$\BatchNormRunningStandardDeviation$** | **Deviazione Standard Mobile della Normalizzazione Batch** | Vettore | Radice quadrata per canale della varianza mobile più lo stabilizzatore numerico utilizzato dalla normalizzazione batch in fase di inferenza. |
+| **$\StructuredSparsityNonzeroCount$** | **Conteggio dei Valori non Nulli nella Sparsità Strutturata** | Intero | Numero di valori mantenuti diversi da zero in ciascun gruppo di uno schema di sparsità strutturata N:M. |
+| **$\StructuredSparsityGroupSize$** | **Dimensione del Gruppo di Sparsità Strutturata** | Intero | Numero di valori consecutivi in ​​un gruppo di uno schema di sparsità strutturata N:M. |
+| **$\KernelHeight$** | **Altezza del Kernel** | Intero | Altezza di un kernel di convoluzione, in posizioni di input. |
+| **$\KernelWidth$** | **Larghezza del Kernel** | Intero | Larghezza di un kernel di convoluzione, in posizioni di input. |
+| **$\TopClassCount$** | **Numero di Classi Principali** | Intero | Numero di classi con il punteggio più alto che una previsione top-k restituisce o controlla per l'etichetta corretta. |
+| **$\ServiceRate$** | **Frequenza [Rate] di Servizio** | item/s | Velocità con cui un server, come un worker, un consumer o un endpoint del modello, completa elementi o chiamate. |
+| **$\ModelPrediction$** | **Previsione del Modello** | Adimensionale | Previsione che un modello produce per un esempio, confrontata con la sua etichetta tramite la funzione di perdita. |
+| **$\LayerOutputMatrix$** | **Matrice di Output del Layer** | Matrice | Matrice di output della moltiplicazione della matrice di input per la matrice dei pesi di un layer, una riga per esempio. Dimensione del batch in base alla larghezza di output del layer; prima di qualsiasi bias o funzione di attivazione. |
+| **$\SoftmaxRowMaximum$** | **Massimo di Riga Softmax** | Adimensionale | Il punteggio più alto in una riga o blocco Softmax, sottratto prima dell'esponenziazione per evitare l'overflow. |
+| **$\SoftmaxInputScore$** | **Punteggio di Input Softmax** | Adimensionale | Un elemento del vettore dei punteggi che la funzione Softmax online normalizza. Scritto con un indice e un apice di blocco, $\SoftmaxInputScore_j^{(1)}$. |
+| **$\SymmetricClippingThreshold$** | **Soglia di Clipping Simmetrico** | Variabile | La grandezza più grande rappresentata da un quantizzatore simmetrico, quindi i valori vengono troncati a più o meno questo limite. |
+
+:::
+
+Le matrici e i vettori latini sono in grassetto ($\WeightMatrix$, $\InputFeatureVector$); scalari, dimensioni, indici e singoli elementi della matrice rimangono in corsivo ($\Glyph{N}$, $\HiddenDimension$, $\MatrixRowIndex$, $\WeightMatrixEntry$). Il simbolo generico del parametro $\ModelParameters$ è l'unica eccezione convenzionale e rimane in corsivo.
+
+L'algebra locale delle matrici segue la stessa regola del grassetto. Gli operandi di matrice sono in grassetto ($\GemmLeftOperand$, $\GemmRightOperand$, $\GemmOutputMatrix$), come nella moltiplicazione di matrici in generale [general matrix multiply] (GEMM) $\GemmOutputMatrix=\GemmProductScale \GemmLeftOperand\GemmRightOperand+\GemmAccumulatorScale \GemmOutputMatrix$. La forma in grassetto indica un operando di matrice ed è distinta dalla dimensione del batch scalare in corsivo $\BatchSize$, che rimane dimensione del batch in contesti scalari.
+
+Le dimensioni scalari di un GEMM sono $\GemmRowDimension$, $\GemmColumnDimension$ e $\GemmInnerDimension$ ($\GemmLeftOperand$ è $\GemmRowDimension \times \GemmInnerDimension$, $\GemmRightOperand$ è $\GemmInnerDimension \times \GemmColumnDimension$). Il costo asintotico è scritto $\mathcal{O}(\cdot)$, il che lo distingue dal conteggio delle operazioni $\Operations$.
+
+## Notazione per Prestazioni, Servizio e Memoria {#sec-notation-conventions-performance-serving-memory .unlisted}
+
+Le quantità di prestazioni e di servizio riutilizzabili seguono la stessa regola di prevenzione delle collisioni della "Iron Law". Le tariffe utilizzano $\Glyph{R}$ o simboli greci descrittivi; il conteggio delle richieste utilizza $\RequestConcurrency$ anziché sovraccaricare $\Glyph{N}$; l'utilizzo della coda utilizza un $\Glyph{\rho}$ con pedice, quindi il $\Glyph{\rho}$ senza pedice rimane disponibile per altri modelli di rapporto.
+
+```{=latex}
+\begingroup
+\renewcommand{\arraystretch}{1.3}
+```
+::: {tbl-colwidths="[10,23,13,54]"}
+
+| **Simbolo** | **Definizione** | **Tipo o unità** | **Note** |
+|:----------------------------------------|:---------------------------------|:-----------------|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **$\ArithmeticIntensity$** | **Intensità Aritmetica** | FLOP/byte | FLOP di carico di lavoro per byte spostato. Il modello Roofline utilizza $\ArithmeticIntensity$ come variabile indipendente. |
+| **$\RooflineRidgePoint$** | **Roofline Ridge Point [Punto di cresta del Roofline]** | FLOP/byte | $\RooflineRidgePoint = \PeakRate/\Bandwidth$. Si preferisce questa forma esplicita rispetto alla notazione abbreviata con asterisco per mantenere la chiarezza del significato nel testo. |
+| **$\AttainableComputeRate$** | **Velocità di Calcolo Raggiungibile** | FLOP/s | Limite Roofline: $\AttainableComputeRate \leq \min(\PeakRate, \ArithmeticIntensity \times \Bandwidth)$. Utilizza $\Glyph{R}$, non $\Time$, perché questa quantità è una velocità. |
+| **$\ModelFlopsUtilization$** | **Utilizzo FLOP del modello** | Adimensionale | FLOP/s utili del modello divisi per FLOP/s di picco disponibili. L'acronimo nel testo evita di sovraccaricare $\LearningRate$. |
+| **$\RequestConcurrency$** | **Concorrenza delle Richieste** | richieste | Richieste medie in corso in un sistema di servizio stabile ($\RequestConcurrency = \ArrivalRate \cdot \RequestTimeInSystem$ tramite la legge di Little). Evita di sovraccaricare $\Glyph{N}$, che conta dispositivi, elementi o campioni altrove. |
+| **$\ArrivalRate$** | **Frequenza [rate] di Arrivo** | richieste/s | Frequenza di arrivo delle richieste. L'indice inferiore lascia libero il valore di $\FittedSensitivity$ per le sensibilità calcolate. |
+| **$\IronLawMemoryTime$** | **Tempo di Memoria Secondo la "Iron-Law"** | secondi | Termine di trasferimento dati $\DataVolume/\Bandwidth$ nella "iron law". |
+| **$\IronLawComputeTime$** | **Tempo di Calcolo Secondo la Iron-Law** | secondi | Termine di calcolo $\Operations/(\PeakRate \cdot \EfficiencyHw)$ nella "iron law". |
+| **$\AcceleratorCount$** | **Numero di Acceleratori** | Intero | Numero di acceleratori in un job. |
+| **$\RequestTimeInSystem$** | **Tempo di Richiesta nel Sistema** | secondi | Tempo medio impiegato da una richiesta in coda e in fase di elaborazione, come utilizzato nella legge di Little. Da distinguere da $\Latency$, il termine di latenza fissa nella "iron law". |
+| **$\EndToEndRequestLatency$** | **Latenza End-to-End della Richiesta** | secondi | Budget di latenza del percorso della richiesta, $\NetworkLatency + \PreprocessingLatency + \InferenceLatency + \PostprocessingLatency + \QueueingLatency$. $\RequestTimeInSystem$ si riferisce solo al tempo trascorso all'interno del sistema che gestisce la richiesta. |
+| **$\BatchServiceTime(\BatchSize)$** | **Tempo di Servizio Batch** | secondi | Tempo necessario per servire un batch di dimensione $\BatchSize$. |
+| **$\EffectiveServiceRate(\BatchSize)$** | **Velocità di Servizio Effettiva** | richieste/s | Tasso di servizio batch, tipicamente $\EffectiveServiceRate(\BatchSize) = \BatchSize/\BatchServiceTime(\BatchSize)$. Il tasso di servizio non batch è $\ServiceRate = \EffectiveServiceRate(1)$. |
+| **$\ServingUtilization$** | **Utilizzo del Servizio** | Adimensionale | Utilizzo della coda/server. L'indice lascia libero il simbolo $\Glyph{\rho}$ per altri modelli di rapporto. |
+| **$\TotalMemoryFootprint$** | **Occupazione Totale di Memoria** | byte | Somma dei componenti di memoria espliciti; evita l'ambiguità del simbolo $\Glyph{M}$. |
+| **$\WeightMemory$** | **Memoria dei Pesi** | byte | Memoria occupata dai pesi del modello ($\Parameters \times \text{bytes-per-parameter}$). |
+| **$\GradientMemory$** | **Memoria dei Gradienti** | byte | Memoria occupata dai gradienti memorizzati. |
+| **$\OptimizerStateMemory$** | **Memoria dello Stato dell'Ottimizzatore** | byte | Momentum, varianza, pesi principali e buffer dell'ottimizzatore correlati. |
+| **$\ActivationMemory$** | **Memoria delle Attivazioni** | byte | Attivazioni conservate per il passaggio all'indietro [backward] o per la gestione degli intermedi. |
+| **$\KvCacheMemory$** | **Memoria della Cache Chiave-Valore** | byte | Memoria occupata dalla cache chiave-valore durante l'inferenza autoregressiva. |
+| **$\ElementStorageSize$** | **Dimensione di Memorizzazione dell'Elemento** | byte/elemento | Byte per elemento del tensore memorizzato. |
+| **$\SampleStorageSize$** | **Dimensione di Archiviazione dei Campioni** | byte/campione | Byte per campione di training o di distribuzione memorizzato. |
+| **$\LossScaleFactor$** | **Fattore di Scala della Perdita** | Adimensionale | Moltiplicatore applicato alla funzione di perdita nell'addestramento a precisione ridotta, in modo che i gradienti di piccole dimensioni rimangano rappresentabili. |
+| **$\PipelinedExecutionTime$** | **Tempo di Esecuzione in Pipeline** | secondi | Tempo di esecuzione ideale a regime quando il trasferimento dei dati e il calcolo si sovrappongono, approssimato dalla fase più lenta più una latenza fissa. |
+| **$\AcceleratedFractionSpeedup$** | **Fattore di Accelerazione della Frazione** | Adimensionale | Fattore di accelerazione applicato alla frazione accelerata di un carico di lavoro nella legge di Amdahl, sia che derivi da hardware più veloce o da un maggior numero di worker. |
+| **$\TrainingTime$** | **Tempo di Addestramento** | secondi | Tempo effettivo di esecuzione per completare un ciclo di addestramento. |
+| **$\IoTransferTime$** | **Tempo di trasferimento I/O** | secondi | Tempo necessario per trasferire i dati di un carico di lavoro su un collegamento di rete o di archiviazione, ovvero la fase di input/output di un passaggio pipeline. Si sovrappone al calcolo nella "iron law" delle pipeline; il passaggio è limitato dall'I/O quando rappresenta la fase più grande. |
+| **$\NetworkBandwidth$** | **Larghezza di Banda di Rete** | byte/s | Velocità sostenuta con cui un percorso di rete trasferisce byte tra le macchine. |
+| **$\NetworkLatency$** | **Latenza di Rete** | secondi | Tempo impiegato da una richiesta e dalla sua risposta per attraversare la rete, inclusi propagazione, instradamento e gestione del protocollo. |
+| **$\DeviceMemoryCapacity$** | **Capacità di Memoria del Dispositivo** | byte | Memoria totale fornita da un dispositivo per i pesi e le attivazioni di un modello. |
+| **$\AcceleratorGain$** | **Guadagno dell'Acceleratore** | Adimensionale | L'accelerazione di un'ottimizzazione o di un acceleratore indica la frazione di esecuzione a cui si applica, secondo la legge di Amdahl. |
+| **$\FirstFloatingPointAddend$** | **Primo Addendo in Virgola Mobile** | Adimensionale | Primo di tre numeri in virgola mobile aggiunti in uno dei due gruppi per dimostrare che l'addizione in virgola mobile non è associativa. |
+| **$\SecondFloatingPointAddend$** | **Secondo Addendo in Virgola Mobile** | Adimensionale | Secondo di tre numeri in virgola mobile aggiunti in uno dei due gruppi per dimostrare che l'addizione in virgola mobile non è associativa. |
+| **$\ThirdFloatingPointAddend$** | **Terzo Addendo in Virgola Mobile** | Adimensionale | Terzo di tre numeri in virgola mobile aggiunti in uno dei due gruppi per dimostrare che l'addizione in virgola mobile non è associativa. |
+| **$\StorageBandwidth$** | **Larghezza di Banda di Archiviazione** | byte/s | Velocità sostenuta con cui il sistema di archiviazione fornisce byte alla pipeline di input. |
+| **$\TrainingStepTime$** | **Tempo di un Passo di Addestramento** | secondi | Tempo effettivo di un passo di addestramento, limitato inferiormente dal valore più lento tra calcolo e I/O di input. |
+| **$\SquareGemmDimension$** | **Dimensione GEMM Quadrata** | Intero | Lunghezza del lato delle matrici quadrate in una moltiplicazione di matrici, dimensione condivisa di riga, colonna e interna. |
+| **$\GemmRowDimension$** | **Dimensione Riga GEMM** | Intero | Numero di righe dell'operando sinistro e dell'output in una moltiplicazione di matrici. |
+| **$\GemmInnerDimension$** | **Dimensione Interna GEMM** | Intero | Dimensione interna condivisa di una moltiplicazione di matrici generica, ovvero il numero di prodotti sommati per elemento di output. |
+| **$\GemmColumnDimension$** | **Dimensione Colonna GEMM** | Intero | Numero di colonne dell'operando destro e dell'output in una moltiplicazione di matrici. |
+| **$\MicroUnitPrefix$** | **Prefisso Microunità** | Operatore | Prefisso SI micro, milionesimo, scritto prima di un'unità come il secondo. |
+| **$\TensorElementCount$** | **Numero di Elementi del Tensore** | Intero | Numero di elementi in un tensore. |
+| **$\ChainedOperationCount$** | **Numero di Operazioni Concatenate** | Intero | Numero di operazioni consecutive che leggono e scrivono lo stesso tensore intermedio e che possono essere combinate tramite fusione del kernel. |
+| **$\BatchTransferTime$** | **Tempo di Trasferimento Batch** | secondi | Tempo necessario per copiare un batch di dati di input dalla memoria host al dispositivo che lo elabora. |
+| **$\GemmOutputMatrix$** | **Matrice di Output GEMM** | Matrice | Matrice di output di una moltiplicazione di matrici generica, di dimensione M per N, che l'operazione aggiorna in loco. |
+| **$\GemmProductScale$** | **Scala del Prodotto GEMM** | Adimensionale | Moltiplicatore scalare applicato al prodotto di matrici in una moltiplicazione di matrici generica. |
+| **$\GemmAccumulatorScale$** | **Scala dell'Accumulatore GEMM** | Adimensionale | Moltiplicatore scalare applicato alla matrice di output esistente prima dell'aggiunta del prodotto in una moltiplicazione di matrici generica. |
+| **$\GemmLeftOperand$** | **Operando Sinistro di GEMM** | Matrice | Matrice di input sinistra di una moltiplicazione di matrici generica, di dimensione M per K. |
+| **$\GemmRightOperand$** | **Operando Destro di GEMM** | Matrice | Matrice di input destra di una moltiplicazione di matrici generica, di dimensione K per N. |
+| **$\DiskBandwidth$** | **Larghezza di Banda del Disco** | byte/s | Velocità sostenuta con cui un disco di archiviazione fornisce byte. |
+| **$\SustainedComputeRate$** | **Velocità di Calcolo Sostenuta** | FLOP/s | Velocità operativa effettivamente mantenuta da un acceleratore o da un sistema su un carico di lavoro. |
+| **$\HostPreparationTime$** | **Tempo di Preparazione dell'Host** | secondi | Tempo impiegato dall'host per preparare un batch per l'acceleratore, dalla lettura al batching. |
+| **$\AcceleratorMemoryBandwidth$** | **Larghezza di Banda della Memoria dell'Acceleratore** | byte/s | Velocità sostenuta con cui i byte si spostano tra la memoria dell'acceleratore, come ad esempio la HBM, e le sue unità di calcolo. |
+| **$\TimeInstant$** | **Istante di Tempo** | secondi | Un punto nel tempo continuo dell'orologio di sistema, la variabile su cui vengono integrate le quantità variabili nel tempo. |
+| **$\InferenceLatency$** | **Latenza di Inferenza** | secondi | Tempo impiegato dal modello per calcolare l'output di una richiesta. |
+| **$\IntermediateTensorSize$** | **Dimensione del Tensore Intermedio** | byte | Byte nel tensore intermedio che una sequenza di operazioni passa tra i suoi passaggi. |
+| **$\NonzeroCount$** | **Conteggio dei Valori non Nulli** | Intero | Numero di valori diversi da zero memorizzati in un formato di matrice sparsa. |
+| **$\SparseMatrixRowCount$** | **Conteggio delle Righe della Matrice Sparsa** | Intero | Numero di righe in una matrice sparsa. La memorizzazione in formato CSR (Compressed Sparse Row) utilizza un puntatore di riga in più rispetto al numero di righe. |
+| **$\DecodeTokenTimeFloor$** | **Tempo Minimo di Decodifica del Token** | secondi | Limite inferiore per il tempo necessario a generare un token nel batch uno, byte trasmessi per passaggio divisi per la larghezza di banda della memoria. |
+| **$\QueueingLatency$** | **Latenza di Accodamento** | secondi | Tempo di attesa di una richiesta in coda prima di essere elaborata. |
+| **$\PreprocessingLatency$** | **Latenza di Preelaborazione** | secondi | Tempo impiegato per preparare l'input di una richiesta prima dell'inferenza. |
+| **$\PostprocessingLatency$** | **Latenza di Postelaborazione** | secondi | Tempo impiegato per trasformare l'output di un modello nella risposta. |
+| **$\NumericBitWidth$** | **Larghezza in Bit Numerici** | Intero | Numero di bit utilizzati per rappresentare un valore numerico, come un operando aritmetico, un peso quantizzato o un'attivazione. |
+| **$\DatasetTransferTime$** | **Tempo di Trasferimento del Dataset** | secondi | Tempo ideale alla velocità di linea per trasferire un dataset su una rete o un percorso di archiviazione: volume dei dati diviso per la larghezza di banda. |
+| **$\AcceleratorBatchTime$** | **Tempo di Batch dell'Acceleratore** | secondi | Tempo impiegato dall'acceleratore per eseguire una fase di training su un batch, esclusa la preparazione dell'input. |
+
+:::
+
+```{=latex}
+\endgroup
+```
+
+## Notazione Statistica e Operativa {#sec-notation-conventions-system-empirical-constants .unlisted}
+
+Le soglie statistiche, le frazioni di carico di lavoro e i vincoli di sistema seguono le convenzioni statistiche e operative standard. Ogni simbolo nella tabella sottostante indica esplicitamente dominio e unità di misura, in modo che test di ipotesi, limiti di accodamento e metriche di equità possano essere combinati senza ambiguità:
+
+::: {tbl-colwidths="[10,23,13,54]"}
+
+| **Simbolo** | **Definizione** | **Tipo o unità** | **Note** |
+|:-----------------------------------|:----------------------------------|:-----------------|:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **$\InterAnnotatorAgreement$** | **Kappa di Cohen** | Adimensionale | Coefficiente di concordanza tra annotatori $\InterAnnotatorAgreement \in [-1, 1]$. |
+| **$\CompletionDeadline$** | **Scadenza** | secondi | Termine di latenza per il completamento della query o l'esecuzione del batch. |
+| **$\OperationalOverheadFraction$** | **Frazione di Overhead Operativo** | Adimensionale | Frazione del tempo effettivo trascorso al di fuori dell'esecuzione del passaggio produttivo ($\OperationalOverheadFraction$). |
+| **$\ParallelFraction$** | **Frazione di Parallelismo** | Adimensionale | Frazione dell'esecuzione del carico di lavoro che può essere parallelizzata secondo la Legge di Amdahl ($0 \le \ParallelFraction \le 1$). |
+| **$\SignificanceLevel$** | **Livello di Significatività** | Adimensionale | Soglia di significatività statistica $\SignificanceLevel$ per i test di ipotesi. |
+| **$\NumericalStabilityConstant$** | **Costante di Stabilità Numerica** | Scalare | Piccola costante numerica $\NumericalStabilityConstant > 0$ per la stabilità numerica. |
+| **$\WorkerCount$** | **Numero di Worker** | Intero | Numero di thread, processi o dispositivi worker paralleli. |
+| **$\ObservationTimestamp$** | **Timestamp dell'Osservazione** | secondi | Ora in cui si è verificata un'osservazione etichettata, come ad esempio un evento di abbandono. Limite superiore per i timestamp delle feature che un join "as-of" può utilizzare. |
+| **$\ErroneousPredictionCost$** | **Costo di una Previsione Errata** | dollari | Costo aziendale medio sostenuto da una previsione errata. Moltiplica il tasso di skew e il volume delle query nel costo di skew per l'addestramento e l'erogazione. |
+| **$\StorageAccessFactor$** | **Fattore di Accesso allo Storage** | Adimensionale | Frazione del throughput di storage massimo raggiunto dal modello di accesso di un carico di lavoro. |
+| **$\SubgroupIndex$** | **Indice del Sottogruppo** | Indice | Etichetta di un sottogruppo della popolazione i cui risultati vengono confrontati con un gruppo di riferimento. |
+| **$\FeedbackIntervalCount$** | **Numero di Intervalli di Feedback** | Intero | Numero di intervalli di feedback fissi, come i cicli di riaddestramento, trascorsi dalla prima misurazione della disparità. |
+| **$\BiasFeedbackFactor$** | **Fattore di Feedback di Bias** | Adimensionale | Fattore per cui la disparità di un gruppo viene moltiplicata su un intervallo di feedback, calcolato a partire dalle disparità osservate. Al di sopra di 1, il ciclo di feedback è autoalimentante; a valori pari o inferiori a 1, è stabile o smorzato. |
+| **$\GroupDisparity$** | **Disparità di Gruppo** | Adimensionale | Dimensione del divario di prestazioni tra un gruppo e un gruppo di riferimento; l'analisi del feedback traccia la sua crescita da un intervallo di feedback all'altro. |
+| **$\AnonymitySetSize$** | **Dimensione del Set di Anonimato** | Intero | Numero minimo di record che condividono ogni valore di quasi-identificatore in una release k-anonima. |
+| **$\DeploymentDistribution$** | **Distribuzione del Deployment** | Distribuzione | Distribuzione congiunta degli input e delle etichette che un modello distribuito deve gestire, ovvero la popolazione su cui è definita una garanzia di verifica. |
+| **$\TaskDistance$** | **Distanza di Task** | Funzione | Distanza specifica del task tra la previsione di un modello e l'etichetta corretta, ovvero la misura dell'errore entro cui è definita una garanzia di verifica. |
+| **$\TaskErrorTolerance$** | **Tolleranza di Errore del Task** | Adimensionale | Massima distanza tra una previsione e la sua etichetta che è ancora considerata un output accettabile. |
+| **$\ToleratedFailureProbability$** | **Probabilità di Errore Tollerata** | Adimensionale | Probabilità massima consentita che un modello distribuito superi la tolleranza di errore del task. Il livello di confidenza utilizzato per stimare questa probabilità è specificato separatamente. |
+| **$\TrainingServingSkew$** | **Asimmetria di Addestramento** | Adimensionale | Differenza assoluta attesa tra i punteggi del modello sul percorso di erogazione e sul percorso di addestramento sugli stessi input, su una distribuzione di input di confronto specificata. Misurabile senza etichette; un segnale di rischio, non un'equazione di perdita di accuratezza. |
+| **$\ServingPathPredictor$** | **Predittore del Percorso di Erogazione** | Funzione | Percorso del codice di erogazione visto come una funzione da un input grezzo all'output del modello, inclusa la pre-elaborazione e l'esecuzione. |
+| **$\TrainingPathPredictor$** | **Predittore del Percorso di Addestramento** | Funzione | Percorso del codice di addestramento visto come una funzione che va da un input grezzo all'output del modello, valutato tramite validazione offline. |
+| **$\TargetCompletionQuantile$** | **Quantile di Completamento Target** | Adimensionale | Probabilità richiesta che una richiesta venga completata entro il limite di latenza, ovvero il quantile di completamento di un livello di servizio. |
+
+:::
+
+## Unità e Precisione {#sec-notation-conventions-units-precision-fdaf .unlisted}
+
+*   **Unità fisiche**: Questo libro utilizza esclusivamente unità del Sistema Internazionale (SI) (sistema metrico), inclusi metri, chilogrammi, secondi, watt e °C, in conformità con le pratiche standard di ingegneria e scienza. Laddove i dati di origine erano riportati in unità imperiali, il libro li converte in unità SI e ne riporta i valori originali tra parentesi. Uno spazio separa sempre il numero dall'unità (ad esempio, 100 ms, 2 TB/s).
+*   **Dati e memoria**: Questo libro utilizza esclusivamente **prefissi decimali del SI**: KB = $10^3$ bytes, MB = $10^6$, GB = $10^9$, TB = $10^{12}$. Le unità con prefisso binario non compaiono nel testo; le dimensioni dei modelli, le impronte di attivazione, le velocità di trasmissione e i volumi di trasferimento sono riportati in unità decimali (ad esempio, 2 TB/s, 102 MB). Le capacità di memoria hardware mantengono il valore e l'etichetta riportati sulla targhetta del produttore. I calcoli che richiedono un conteggio esatto dei byte utilizzano la capacità documentata del dispositivo.
+*   **Calcolo**: La notazione distingue il numero di operazioni dalla velocità di elaborazione. Il lavoro totale viene espresso in FLOP (ad esempio, GFLOP, TFLOP), mentre il throughput viene espresso in FLOP/s con prefissi decimali (ad esempio, GFLOP/s, TFLOP/s).
+    *   1 TFLOP = $10^{12}$ FLOP
+    *   1 TFLOP/s = $10^{12}$ FLOP al secondo
+    *   L'intensità aritmetica utilizza convenzionalmente FLOP/byte come unità di misura (operazioni in virgola mobile per byte elaborato). Si tratta di un'unità di misura di rapporto, non di un simbolo di lavoro totale o di throughput.
+*   **Potenza**: La potenza porta un pedice ($\AveragePower$, $\DevicePower$, $\ClusterPower$); bare $\Parameters$ rimane il conteggio dei parametri.
+*   **Percentili di latenza**: p50, p95 e p99 scritti in stampatello, sia in formule matematiche che in prosa.
+*   Valuta: Gli importi in dollari sono indicati con il simbolo del dollaro (`$`); salvo diversa indicazione, i costi denominati in dollari sono in dollari statunitensi (USD).
+*   **Precisione**:
+    *   **FP64**: Doppia precisione (8 byte)
+    *   **FP32**: Singola precisione (4 byte)
+    *   **TF32**: TensorFloat-32 (modalità di calcolo Tensor Core a 19 bit; input e memorizzazione rimangono FP32)
+    *   **FP16**: Mezza precisione (2 byte, intervallo standard)
+    *   **BF16**: Brain float (2 byte, ampio intervallo dinamico)
+    *   **FP8**: Quarto di precisione (1 byte, formato E4M3 o E5M2)
+    *   **FP4**: Formato a virgola mobile a 4 bit
+    *   **INT8**: Intero a 8 bit (1 byte)
+    *   **INT4**: Intero a 4 bit; Le precisioni intere inferiori seguono lo stesso schema in maiuscolo `INTn` (ad esempio, INT3, INT2)
+
+## Riferimento Rapido: Risoluzione delle Collisioni {#sec-notation-conventions-quick-reference-resolving-collisions-a9cf .unlisted}
+
+Le convenzioni di ML generalmente prevalgono per le singole lettere, mentre le grandezze di sistema utilizzano pedici o simboli descrittivi. Ciò preserva la notazione ML familiare, distinguendo al contempo le grandezze di sistema dalle collisioni di notazione più comuni nella letteratura sui sistemi di machine learning:
+
+::: {tbl-colwidths="[15,20,25,40]"}
+
+| **Simbolo** | **Significato in ML** | **Significato nei Sistemi** | **Convenzione del Libro** |
+|:--------------------|:----------------|:--------------------|:--------------------------------------------------------|
+| **$\BatchSize$** | Dimensione del Batch | Larghezza di Banda | **Dimensione del Batch**. Usare $\Bandwidth$ per la larghezza di banda. |
+| **$\Parameters$** | Numero di Parametri | FLOP di picco/s | **Numero di Parametri**. Usare $\PeakRate$ er la frequenza di picco. |
+| **$\DatasetSize$** | Dimensione del Dataset | Volume Dati | **Dimensione del Dataset**. Usare $\DataVolume$ per i byte trasferiti. |
+| **$\Glyph{L}$** | Loss [Perdita] | Latenza | **Loss [Perdita]** $(\LossFunction)$. Usare $\Latency$ for latency. |
+| **$\LearningRate$** | Tasso di Apprendimento | Efficienza | **Tasso di Apprendimento**. Usare $\EfficiencyHw$ per l'efficienza. |
+
+:::
+
+```{=latex}
+\part{key:mainmatter}
+```

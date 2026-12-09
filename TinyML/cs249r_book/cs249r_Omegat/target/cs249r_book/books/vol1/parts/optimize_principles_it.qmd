@@ -1,0 +1,71 @@
+---
+format:
+  html:
+    number-sections: false
+---
+
+# Principi di Ottimizzazione {.unnumbered}
+
+Un modello funzionante raramente è efficiente. La Parte II ha stabilito come costruire sistemi di ML che rispettino i vincoli fisici; la Parte III affronta il tema di come soddisfare le esigenze del mondo reale in termini di tempo, memoria ed energia. L'efficienza è anche ciò che rende accessibile questa "bitter lesson", perché i modelli crescono con la potenza di calcolo disponibile, mentre i budget e le risorse di implementazione non lo fanno. Ogni ottimizzazione esplora una frontiera, migliorando una metrica (accuratezza, latenza, energia) e gestendo al contempo il costo per le altre, e ognuna è una forma di co-progettazione. La selezione dei dati modella il carico di lavoro che l'algoritmo vede, la compressione scambia la capacità del modello in eccesso e la precisione numerica con la fattibilità fisica, e l'accelerazione hardware specializza il silicio e i flussi di dati per eseguire il lavoro rimanente in modo efficiente. I principi qui presentati sono i limiti e i modelli di costo dell'efficienza, che determinano *perché* alcuni modelli sono veloci ed economici mentre altri sono lenti e proibitivamente costosi.
+
+↑::: {#pri-pareto-frontier .callout-principle title="La frontiera di Pareto"}
+
+**Limite**: Dopo la normalizzazione delle direzioni degli obiettivi, un punto ammissibile si trova sulla frontiera di Pareto esattamente quando nessun altro punto ammissibile è almeno altrettanto valido per ogni obiettivo e strettamente migliore per uno di essi. Nessun progetto ammissibile si trova oltre tale frontiera, quindi spostarsi lungo di essa migliora un obiettivo solo peggiorandone un altro.
+
+- **Quantizzazione**: Scambia la precisione numerica con una riduzione dell'ingombro di memoria.
+- **Potatura** [Pruning]: Scambia la capacità del modello con rappresentazioni più piccole e può migliorare la velocità quando la sparsità risultante o le strutture rimosse sono supportate dall'hardware target.
+- **Distillazione**: Scambia la potenza di calcolo per l'addestramento con l'efficienza dell'inferenza.
+
+**Implicazione**: Gli ingegneri di sistema navigano su questa frontiera per trovare il punto operativo appropriato a uno specifico ambiente di implementazione. Non esiste un optimum universale.
+
+:::
+
+Per navigare sulla frontiera di Pareto è necessario sapere *quale* risorsa ottimizzare. Prima di selezionare una tecnica, gli ingegneri devono diagnosticare se il carico di lavoro è limitato dalla potenza di calcolo, dal trasferimento di memoria o dalla latenza di dispatch. L'intensità aritmetica fornisce il primo test. Uguagliando il termine di memoria della "iron law" al suo termine di calcolo ideale (al picco di utilizzo, $\EfficiencyHw = 1$) si ottiene la sua soglia, il punto di cresta, pari alla velocità di calcolo massima della macchina divisa per la sua larghezza di banda di memoria. La Parte II ha già confrontato i kernel di addestramento con tale soglia; la Parte III formalizza la soglia nel modello roofline, fornendo una regola esplicita per la scelta di un'ottimizzazione.
+
+::: {#pri-arithmetic-intensity .callout-principle title="Legge dell'intensità aritmetica"}
+
+**Limite**: La velocità di calcolo raggiungibile ($\AttainableComputeRate$) non è superiore al minimo tra la velocità di calcolo di picco ($\PeakRate$) e la larghezza di banda della DRAM ($\Bandwidth$) moltiplicate per l'intensità operativa ($\ArithmeticIntensity$, intensità aritmetica misurata al confine tra cache e DRAM) [@williams2009]:
+$$ \AttainableComputeRate \leq \min(\PeakRate, \ArithmeticIntensity\times \Bandwidth) $$
+
+L'intensità operativa e la larghezza di banda della DRAM devono essere entrambe misurate al confine tra cache e DRAM; questo limite ideale esclude l'avvio, la sincronizzazione e altri overhead fissi.
+
+**Implicazione**: L'aggiunta della velocità di calcolo di picco non innalza il limite ideale per un kernel limitato dalla larghezza di banda. Gli ingegneri devono identificare se il collo di bottiglia è dovuto alla potenza di calcolo, alla larghezza di banda o a un altro fattore di sistema prima di selezionare un'ottimizzazione.
+
+:::
+
+Molti importanti kernel di ML si trovano sul lato della memoria limitato del punto di picco, in particolare le operazioni a basso riutilizzo come la ricerca di embedding, la normalizzazione, la softmax, la convoluzione depthwise e i percorsi di inferenza a batch di piccole dimensioni. Le moltiplicazioni e le convoluzioni di matrici dense possono invece essere limitate dalla potenza di calcolo quando il batching e l'utilizzo dell'hardware sono elevati. Questa divisione è una conseguenza del limite di memoria: la velocità dei processori ha storicamente superato la larghezza di banda della memoria e il divario cumulativo si è ampliato nel corso di tre decenni [@wulf1995; @gholami2024]. Le reti neurali, con i loro grandi tensori di peso e la località temporale non uniforme, sono particolarmente vulnerabili, quindi @tbl-bottleneck-diagnostic mappa ogni regime di collo di bottiglia alle ottimizzazioni che affrontano il suo termine dominante e alle modifiche che lo lasciano inalterato.
+
+| **Se il carico di lavoro è...** | **Termine Dominante** | **Ottimizzazione Efficace** | **Ottimizzazione Inutile** |
+|:--------------------------|:---------------------------------------------:|:-------------------------------------------------------------------------------|:---------------------------------|
+| **Limitato dalla Larghezza di Banda** | $\DataVolume/\Bandwidth$ | Quantizzazione, potatura strutturata, raggruppamento | Acceleratore più veloce (più FLOP/s) |
+| **Limitato dal Calcolo** | $\Operations/(\PeakRate \cdot \EfficiencyHw)$ | Kernel migliori, Tensor Core, acceleratore più veloce | Maggiore larghezza di banda della memoria |
+| **Limitato dall'Overhead** | $\Latency$ | Fusione del kernel, acquisizione di grafi, dispatch asincrono, raggruppamento entro un budget di latenza | Più FLOP/s o solo larghezza di banda |
+
+: **Diagnosi del Collo di Bottiglia**: Prima di ottimizzare, identifica quale termine della iron law è dominante. Ottimizzare il termine sbagliato lascia invariato il collo di bottiglia dominante e di solito produce miglioramenti end-to-end minimi o nulli. {#tbl-bottleneck-diagnostic tbl-colwidths="[18,18,37,27]"}
+
+Il tempo di esecuzione effettivo è solo uno dei costi da sostenere per superare i limiti della memoria; l'energia necessaria per spostare i dati fuori dal chip rappresenta un secondo vincolo. Anche quando un kernel con limitazioni di memoria rispetta il suo obiettivo di latenza, il recupero ripetuto degli operandi dalla DRAM esterna può incidere pesantemente sul consumo energetico sia dei dispositivi alimentati a batteria che dei rack dei data center.
+
+::: {#pri-energy-movement .callout-principle title="Il principio del trasferimento di energia"}
+
+**Decomposizione**: Il consumo energetico totale del carico di lavoro dipende congiuntamente dal consumo energetico per evento e dal numero di eventi. Nel riferimento a 45 nm citato, lo spostamento di un valore a 32 bit dalla DRAM può costare circa 100-1000 volte più energia per evento rispetto a un'operazione in virgola mobile a 32 bit, a seconda del tipo di operazione
+ [@horowitz2014].
+Qui, $\DataVolume$ rappresenta i byte spostati e $\Operations$ le operazioni eseguite. Il termine $\EnergyPerByteMoved$ indica l'energia per byte spostato dalla DRAM, quindi un accesso a 32 bit costa $4\,\EnergyPerByteMoved$. Il termine $\EnergyPerOperation$ indica l'energia di un'operazione in virgola mobile a 32 bit nella tecnologia a 45 nm citata..
+$$ \TotalEnergy \approx \DataVolume \times \EnergyPerByteMoved + \Operations\times \EnergyPerOperation, \qquad 4\,\EnergyPerByteMoved \gg \EnergyPerOperation \quad \text{for the cited reference} $$
+
+**Implicazione**: Quando il movimento di memoria domina il consumo energetico del carico di lavoro, le strategie di ottimizzazione dovrebbero dare priorità alla fusione dei kernel (evitando il traffico intermedio fuori dal chip) e alla quantizzazione (riducendo le dimensioni dei dati); quando invece domina il calcolo, la riduzione del numero di operazioni e il miglioramento dei kernel aritmetici rimangono fondamentali.
+
+:::
+
+Anche con una perfetta località dei dati e un targeting ottimale dei colli di bottiglia, un vincolo finale limita l'accelerazione che qualsiasi ottimizzazione può fornire. L'introduzione ha enunciato la legge di Amdahl per una pipeline di inferenza in cui la pre-elaborazione e la post-elaborazione limitavano il guadagno derivante da un modello più veloce, e i capitoli successivi l'hanno applicata caso per caso, ai worker di acquisizione dati e all'overhead di comunicazione durante l'addestramento. Enunciato come principio, esso limita ogni ottimizzazione in questa sezione.
+
+::: {#pri-amdahl .callout-principle title="La legge di Amdahl"}
+
+**Limite**: L'accelerazione massima di un sistema è limitata dalla frazione del carico di lavoro che non può essere accelerata [@amdahl1967].
+Qui, $\ParallelFraction$ rappresenta la frazione del tempo di esecuzione di base accelerata e $\AcceleratedFractionSpeedup$ è l'accelerazione di tale frazione, che può essere il guadagno di un acceleratore $\AcceleratorGain$ o il numero di worker $\WorkerCount$. Il modello a lavoro fisso presuppone che la frazione rimanente rimanga invariata e che l'accelerazione non introduca overhead aggiuntivo.
+$$ \text{Speedup} = \frac{1}{(1-\ParallelFraction) + \frac{\ParallelFraction}{\AcceleratedFractionSpeedup}} $$
+
+**Implicazione**: Se la parte di un carico di lavoro che occupa il 95% del tempo di esecuzione di base viene eseguita 100 volte più velocemente su un acceleratore, l'accelerazione totale del sistema è solo di circa 16,8 volte, e nessun acceleratore, per quanto veloce, può spingerla oltre le 20 volte. Questo spiega *perché* il caricamento e la preelaborazione dei dati diventano spesso i colli di bottiglia definitivi nei sistemi altamente ottimizzati.
+
+:::
+
+La Parte III applica questi principi ai tre fattori moltiplicativi della legge ferrea nell'ordine suggerito dalla tassonomia D·A·M (@sec-appdx-dam-taxonomy fornisce il quadro diagnostico completo). Sull'asse dei dati, @sec-data-selection si chiede innanzitutto se un numero inferiore di campioni possa raggiungere la qualità target ($\text{Samples/Task}$). Dove l'algoritmo incontra la macchina, @sec-model-compression si chiede se ogni passaggio di campionamento possa utilizzare un numero inferiore di operazioni o un numero inferiore di bit per valore ($\text{FLOPs/Sample}$ e $\DataVolume$). Sull'asse della macchina, @sec-hardware-acceleration si chiede come eseguire ogni operazione rimanente in meno tempo ($\text{Seconds/FLOP}$). Ogni capitolo si conclude con un valore locale favorevole (un dataset più piccolo, un modello più piccolo o un kernel posizionato al di sotto della sua soglia), e @sec-benchmarking chiude il ciclo verificando se i risparmi previsti permangono durante l'esecuzione end-to-end senza violare i vincoli di qualità.

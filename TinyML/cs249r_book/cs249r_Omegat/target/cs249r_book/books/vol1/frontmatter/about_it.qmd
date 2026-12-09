@@ -1,0 +1,228 @@
+---
+format:
+  html:
+    number-sections: false
+---
+
+# Prefazione {#sec-about .unnumbered}
+
+## A Chi è Rivolto Questo Libro {#sec-book-book-74a2 .unlisted}
+
+Un modello che si addestra senza problemi in un notebook di ricerca può comunque esaurire la memoria su un server, non rispettare il budget di latenza sotto traffico reale o costare dieci volte di più di quanto l'applicazione possa permettersi. La maggior parte dei lettori non diventerà architetto hardware o sviluppatore di compilatori, eppure ogni professionista che crea, addestra, ottimizza o implementa un modello compie scelte il cui risultato dipende dal sistema sottostante al codice.
+
+Questo libro spiega *come* funzionano i sistemi di machine learning, dalla matematica che definisce una rete neurale all'hardware che la esegue e ai compromessi ingegneristici che la rendono veloce e affidabile. Fornisce le basi necessarie agli ingegneri che si avvicinano per la prima volta ai sistemi di machine learning, agli ingegneri che desiderano comprendere cosa accade al di sotto dell'API del framework e ai ricercatori che devono ragionare su runtime, memoria e implementazione.
+
+## Prerequisiti {#sec-book-prerequisites-1a4b .unlisted}
+
+I lettori devono possedere due prerequisiti:
+
+- **Programmazione**: Padronanza di Python, incluse funzioni, classi e manipolazione di base degli array con NumPy.
+- **Matematica**: Familiarità con algebra lineare, calcolo differenziale e integrale di base e probabilità a livello universitario introduttivo.
+
+Due aree aggiuntive sono utili ma non obbligatorie:
+
+- **Sistemi informatici**: Una precedente familiarità con cache, larghezza di banda della memoria e architettura del processore è utile, sebbene i capitoli sull'ottimizzazione e sull'hardware costruiscano ogni meccanismo fisico partendo dai principi fondamentali.
+- **Nozioni di base di machine learning**: Una precedente esperienza con l'apprendimento supervisionato fornisce un utile contesto, sebbene la Parte II sviluppi le basi di modellazione necessarie partendo da zero.
+
+Poiché il libro deriva sia i meccanismi hardware che le basi di modellazione dai principi fondamentali, i lettori con conoscenze di Python e di matematica a livello universitario possono seguire ogni argomento quantitativo dall'inizio alla fine.
+
+## Perché un Manuale sui Sistemi {#sec-book-systems-textbook-76ff .unlisted}
+
+Nel 1968, una conferenza NATO a Garmisch, in Germania, contribuì a consolidare l'*ingegneria del software* come disciplina a sé stante, in seguito alla preoccupazione che i sistemi software fossero diventati troppo complessi per la programmazione ad hoc  [@naur1969softwareengineering]. Un software affidabile richiedeva principi, metodi e rigore specifici. Decenni dopo, Hennessy e Patterson posero l'analisi quantitativa al centro della formazione in architettura dei computer, fornendo agli ingegneri un metodo condiviso per misurare, prevedere e migliorare le prestazioni dei processori [@patterson2017hardware]. Entrambi i momenti trasformarono un'arte basata su regole empiriche in una disciplina ingegneristica insegnabile.
+
+Il machine learning  [apprendimento automatico] si trova di fronte al suo momento Garmisch. L'informatica studia ciò che è computabile, mentre la ricerca sul ML studia ciò che è apprendibile; l'ingegneria dell'IA studia ciò che è realizzabile tenendo conto delle leggi della fisica dell'hardware e dei dati reali. Nell'ultimo decennio, la formazione sul ML è stata dominata da un approccio *model-centric*, focalizzato sulla scoperta di nuovi algoritmi e architetture. Eppure, un modello accurato fallisce nella pratica se la sua pipeline di dati non riesce ad alimentare gli acceleratori, se il suo percorso di distribuzione non rispetta la latenza prevista o se il suo consumo energetico supera il valore delle sue previsioni. Ho scritto questo libro per contribuire a colmare questa lacuna, sostituendo le congetture con la misurazione e le supposizioni con i principi quantitativi dell'ingegneria.
+
+Si pensi ad una scatola di mattoncini LEGO. Gli stessi pezzi a incastro permettono di costruire un'astronave, un castello o un'intera città. I ​​set cambiano; i mattoncini no. I sistemi di ML funzionano allo stesso modo. Una rete neurale convoluzionale per la classificazione delle immagini, un transformer per la generazione del linguaggio e un agente di apprendimento per rinforzo per la robotica servono ad applicazioni diverse, eppure alla base di tutte si trovano gli stessi elementi costitutivi: grafi computazionali, gerarchie di memoria, pipeline di dati, cicli di addestramento e i compromessi tra latenza, throughput ed energia. I framework dominanti sono passati da Theano a TensorFlow a PyTorch in meno di un decennio e l'hardware si è evoluto da processori grafici riadattati ad acceleratori tensoriali progettati appositamente, con nuove architetture che arrivano ogni anno. Poiché gli stack software e i chip cambiano così rapidamente, i consigli specifici per un singolo strumento diventano obsoleti in fretta, mentre un ingegnere che comprende gli elementi costitutivi sottostanti può ragionare su qualsiasi sistema prodotto nel settore.
+
+Questo libro, pertanto, tratta l'ingegneria dei sistemi di ML come una disciplina basata su limiti quantitativi, modelli di costo e principi di progettazione, piuttosto che come un catalogo di strumenti come Kubernetes, PyTorch e CUDA. Proprio come gli ingegneri civili calcolano i carichi prima di scegliere i materiali, gli ingegneri dei sistemi di ML hanno bisogno di leggi esplicite che rivelino quale risorsa limita le prestazioni prima di riscrivere il codice. Quattro idee sono i pilastri di questo libro:
+
+- **La tassonomia D·A·M**: Ogni collo di bottiglia risiede nei dati, nell'algoritmo o nella macchina, e risolvere uno può far emergere un altro.
+- **La "iron law" dei sistemi di ML**: Lungo gli assi D·A·M, il tempo di elaborazione del carico di lavoro si moltiplica per $(\text{Samples/Task}) \times (\text{FLOPs/Sample}) \times (\text{Seconds/FLOP})$ e si scompone sull'hardware in movimento dati, elaborazione e overhead. Laddove le fasi vengono eseguite contemporaneamente (come il trasferimento del batch successivo durante l'elaborazione di quello corrente), il percorso critico governa il tempo trascorso.
+- **La "dura lezione"**: I metodi generali che sfruttano la crescente potenza di calcolo superano l'esperienza della codifica manuale, il che rende l'efficienza dei sistemi una leva per il progresso.
+- **Il principio energia-movimento**: Recuperare un valore dalla memoria esterna al chip può richiedere molta più energia rispetto al calcolo con esso, quindi i costi per evento e il numero di eventi determinano se il movimento o il calcolo sono predominanti.
+
+Ciascuna parte aggiunge i propri principi di governo, come la gravità dei dati e la legge di Amdahl, nel punto in cui questi vincolano per la prima volta un progetto. Insieme, gli ancoraggi a livello di volume e le leggi a livello di parte formano un kit di strumenti analitici compatto che si estende a tutti i capitoli.
+
+## Contenuto del Libro {#sec-book-book-covers-180b .unlisted}
+
+Un ingegnere non può diagnosticare il motivo per cui un cluster di training con mille GPU si blocca senza prima sapere come una singola macchina sposta i tensori attraverso la memoria, alimenta la sua pipeline di dati e mantiene occupate le sue unità di esecuzione. Anche il cluster più grande, di dimensioni da data warehouse, è costituito da singoli nodi di calcolo. Questo libro si concentra quindi sul *singolo nodo di calcolo*. Il server di riferimento ha un host e da uno a otto acceleratori, ognuno con la propria memoria e un'interconnessione locale come PCIe o NVLink. L'esecuzione multi-nodo entra in gioco solo laddove influenza la progettazione a nodo singolo; i problemi di comunicazione distribuita, pianificazione e ripristino dei guasti che si presentano in un cluster si basano direttamente sulle fondamenta a nodo singolo sviluppate in questo libro.
+
+All'interno di questo ambito mononominale, il libro è organizzato in quattro parti. Ognuna risponde a una domanda e fornisce alla parte successiva un risultato concreto:
+
+- **Parte I: Fondamenti dei Sistemi di ML** si interroga su cosa viene costruito, con quali vincoli e a partire da quali input. Sviluppa il vocabolario, i modelli di costo e il flusso di lavoro end-to-end che guidano ogni progetto di ML, dalle caratteristiche che distinguono i sistemi di ML dal software tradizionale alle pipeline di dati che li alimentano. Fornisce un quadro di riferimento per la progettazione e dati affidabili.
+- **Parte II: Sviluppo e Addestramento** si interroga su come un modello esegue i calcoli, come è strutturato e come apprende. Collega i fondamenti matematici al software e all'hardware funzionanti attraverso il calcolo delle reti neurali, le architetture dei modelli, i framework di esecuzione e i cicli di addestramento. Fornisce un modello addestrato di cui sono noti i costi di memoria, di calcolo e di tempo effettivo.
+- **Parte III: Ottimizzazione e Accelerazione** si interroga su come rendere più economico addestrare o utilizzare quel modello e su come dimostrare il guadagno. I suoi capitoli seguono la tassonomia D·A·M in ordine: la selezione dei dati riduce il numero di campioni che un'esecuzione deve elaborare, la compressione del modello riduce le dimensioni dell'algoritmo, l'accelerazione hardware mappa il lavoro rimanente sulla macchina e il benchmarking verifica se l'accelerazione si mantiene in condizioni di misurazione oggettive. Il libro fornisce prove verificate a supporto di una decisione di implementazione.
+- **Parte IV: Implementazione e Operazioni** si interroga sulla capacità del sistema di resistere all'utilizzo da parte di utenti reali, alla gestione dei dati in continua evoluzione e al rispetto dei suoi obblighi nei confronti della società. Tratta l'infrastruttura di servizio, il monitoraggio e la riqualificazione in produzione, nonché i controlli ingegneristici necessari per garantire che i sistemi implementati siano equi, sicuri e responsabili. Fornisce gli strumenti per gestire e difendere un sistema in produzione.
+
+Un'introduzione iniziale inquadra il libro attraverso la triade D·A·M e la "iron law", mentre una sintesi conclusiva riunisce le quattro parti in una metodologia a budget accoppiato. Attraverso tutti i sedici capitoli, il percorso segue un singolo sistema durante tutto il suo ciclo di vita, dalla formulazione del problema e dall'ingegneria dei dati alla costruzione del modello, alla formazione, all'ottimizzazione, al benchmarking, all'implementazione e alle operazioni, consentendo ai lettori di seguire l'intera sequenza o di concentrarsi sulle fasi più adatte ai propri obiettivi immediati.
+
+## Percorsi di Lettura Consigliati {#sec-book-suggested-reading-paths-773b .unlisted}
+
+Leggere i capitoli in ordine fornisce le basi più complete, poiché ogni parte fornisce un artefatto concreto e un modello di costo per la successiva. I lettori con obiettivi specifici possono optare per un percorso più mirato:
+
+- **Il Percorso Completo** (tutti i capitoli, in ordine): Per ingegneri e ricercatori che si avvicinano per la prima volta ai sistemi di ML. Iniziate con @sec-introduction, quindi leggete le quattro parti in sequenza. Questo percorso costruisce ogni concetto partendo dai principi fondamentali.
+- **Il Percorso dell'Ingegnere di ML** (approfondimento sui sistemi per i professionisti): Per ingegneri che già addestrano e implementano modelli in Python ma desiderano comprendere cosa accade al di sotto dell'API del framework. Date una scorsa alla Parte I per individuare la terminologia comune, quindi concentratevi su @sec-ml-frameworks, @sec-model-training, @sec-hardware-acceleration, @sec-benchmarking, e @sec-model-serving.
+- **Percorso di Ottimizzazione** (orientato all'efficienza): Per ingegneri che lavorano sulla compressione dei modelli, sulle prestazioni del kernel, sul deployment edge o su vincoli di latenza stringenti. Dopo la Parte I, si consiglia di rileggere la Parte II, che tratta dei passaggi forward e backward, dei costi dell'architettura, dell'esecuzione del framework e dei colli di bottiglia nell'addestramento, prima di passare alla Parte III.
+
+Indipendentemente dal percorso scelto, la figura @fig-vol1-chapter-dependencies mostra da quali capitoli precedenti dipende ciascun capitolo. I lettori che già conoscono un argomento prerequisito possono saltare direttamente alla sezione successiva; gli altri possono seguire le frecce in entrata per approfondire l'argomento. L'addestramento del modello si trova al centro della mappa, attingendo sia all'ingegneria dei dati che ai framework di machine learning, alimentando sia la selezione dei dati che la compressione del modello. La catena di dipendenze più lunga attraversa la Parte III, dove la compressione del modello alimenta l'accelerazione hardware e il benchmarking chiude il ciclo prima del deployment.
+
+::: {#fig-vol1-chapter-dependencies fig-env="figure" fig-pos="htb" fig-cap="**Mappa delle Dipendenze dei Capitoli**: Ogni freccia punta da un capitolo a quello successivo che si basa sui suoi risultati, derivati ​​dai riferimenti incrociati del libro, omettendo i collegamenti transitivi. L'introduzione fa da cornice a ogni capitolo; la freccia che parte da essa indica il capitolo che vi si basa direttamente." fig-alt="Diagramma di dipendenza organizzato in sei bande orizzontali: Introduzione, Parte I, Parte II, Parte III, Parte IV e Sintesi. Il Capitolo 1 rimanda al Capitolo 2. Nella Parte I, il Capitolo 2 rimanda al Capitolo 3, che a sua volta rimanda al Capitolo 4; il Capitolo 2 rimanda anche al Capitolo 5. Nella Parte II, i Capitoli 5, 6, 7 e 8 formano una catena, e il Capitolo 4 rimanda anche al Capitolo 8. Il Capitolo 8 rimanda ai Capitoli 9 e 10. Nella Parte III, i Capitoli 10, 11 e 12 formano una catena e il Capitolo 9 rimanda anche al Capitolo 12. Il Capitolo 12 rimanda al Capitolo 13, che conduce, attraverso i Capitoli 14 e 15, al Capitolo 16, la conclusione."}
+![](images/svg/chapter_dependency_map.svg)
+:::
+
+## Come Leggere Questo Libro {#sec-book-how-to-read-9d2e .unlisted}
+
+Le parti seguono il ciclo di vita di un modello anziché risalire la gerarchia dei sistemi di ML dal basso, quindi ogni capitolo tocca contemporaneamente diversi livelli di tale gerarchia. La gerarchia è modellata su quella classica dei sistemi informatici. Ogni livello fornisce un'interfaccia al livello superiore e si basa su quello inferiore, dall'hardware in basso, passando per framework, modelli, addestramento e distribuzione, fino alle operazioni e alle applicazioni in alto. I dati scorrono lungo ogni livello come un bus di sistema. In tutto il libro, una figura a margine ricorrente evidenzia i livelli trattati da ciascun capitolo:
+
+```{=latex}
+\begin{center}
+\scalebox{0.8}{%
+\mlsysstackfull{60}{60}{60}{60}{60}{60}{60}{60}%
+}
+\end{center}
+```
+
+::: {.content-visible when-format="html"}
+
+```{=html}
+<img src="images/svg/ml_systems_stack.svg" alt="Stack di sistemi ML a sette livelli modellato sulla gerarchia classica dei sistemi informatici. Dal basso verso l'alto: hardware, framework, modelli, training, serving, operations e applicazioni, ognuno con una piccola icona e una breve descrizione. Una barra dati verticale corre lungo tutti e sette i livelli e si collega a ciascuno di essi, mostrando i dati come un elemento trasversale allo stack. Tutti i livelli e la barra dati condividono la stessa ombreggiatura media." style="display:block;width:100%;max-width:420px;height:auto;margin:1rem auto;" />
+```
+
+:::
+
+La barra verticale dei dati, che affianca la pila [stack], traccia una dimensione distinta rispetto ai livelli orizzontali. La sua colorazione uniforme riflette l'importanza centrale dei dati per l'intero capitolo, e i fili di collegamento indicano quali livelli interagiscono direttamente con i dati nel contesto di quel capitolo. Tre capitoli mostrano come questo profilo si evolve nel corso del libro:
+
+```{=latex}
+\begin{center}
+\begin{minipage}[t]{0.30\textwidth}
+\centering
+{\usefont{T1}{phv}{b}{n}\fontsize{8}{9}\selectfont HW Acceleration}\\[4pt]
+\mlsysstack{90}{35}{25}{35}{30}{0}{0}{0}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.30\textwidth}
+\centering
+{\usefont{T1}{phv}{b}{n}\fontsize{8}{9}\selectfont Training}\\[4pt]
+\mlsysstack{50}{25}{45}{90}{12}{10}{0}{20}
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.30\textwidth}
+\centering
+{\usefont{T1}{phv}{b}{n}\fontsize{8}{9}\selectfont Responsible Engr.}\\[4pt]
+\mlsysstack{0}{0}{10}{10}{20}{40}{90}{15}
+\end{minipage}
+\end{center}
+```
+
+::: {.content-visible when-format="html"}
+
+```{=html}
+<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:1.5rem;margin:1rem 0;">
+  <figure style="width:180px;max-width:100%;margin:0;">
+    <figcaption style="text-align:center;font-weight:600;margin-bottom:0.5rem;">Accelerazione HW</figcaption>
+    <img src="images/svg/stack_hardware_acceleration.svg" alt="Stack di accelerazione hardware: l'hardware è evidenziato in rosso acceso come fulcro del capitolo; framework, modelli, training e serving sono ombreggiati moderatamente; operazioni e applicazioni sono grigie, non coperte; la barra dati accanto allo stack è grigia." style="display:block;width:100%;height:auto;" />
+  </figure>
+  <figure style="width:180px;max-width:100%;margin:0;">
+    <figcaption style="text-align:center;font-weight:600;margin-bottom:0.5rem;">Addestramento</figcaption>
+    <img src="images/svg/stack_training.svg" alt="Stack di addestramento: la formazione è evidenziata in rosso acceso come tema centrale del capitolo; hardware e modelli sono fortemente ombreggiati; framework sono moderatamente ombreggiati; servizi e operazioni sono leggermente ombreggiati; applicazioni sono grigie, non coperte; la barra dei dati accanto allo stack ha una tinta moderata." style="display:block;width:100%;height:auto;" />
+  </figure>
+  <figure style="width:180px;max-width:100%;margin:0;">
+    <figcaption style="text-align:center;font-weight:600;margin-bottom:0.5rem;">Ing. Responsabile</figcaption>
+    <img src="images/svg/stack_responsible_engineering.svg" alt="Stack di ingegneria responsabile: le applicazioni sono evidenziate in rosso acceso come argomento principale del capitolo; le operazioni sono evidenziate in grassetto; i servizi sono evidenziati in modo moderato; i modelli e la formazione sono evidenziati in modo tenue; l'hardware e i framework sono grigi, non coperti; la barra dei dati accanto allo stack è sbiadita." style="display:block;width:100%;height:auto;" />
+  </figure>
+</div>
+```
+
+:::
+
+Nel @sec-hardware-acceleration, l'intensità dello strato si concentra nella parte inferiore dello stack, mentre la barra dei dati è debole, perché il capitolo si concentra sui meccanismi hardware piuttosto che sulla costruzione del dataset. In @sec-model-training, gli strati intermedi brillano e la barra dei dati è illuminata moderatamente, a indicare che l'addestramento consuma dati ma si basa sull'ottimizzazione. In @sec-responsible-engineering, gli strati superiori dominano e la barra dei dati ha una tonalità moderata, perché i dati di addestramento distorti emergono come applicazioni distorte, anche se diversi strati si trovano tra di essi. Lo stesso stack racconta tre storie diverse, con i dati come dimensione indipendente.
+
+Ai margini sono presenti anche piccole note visive nei punti in cui una relazione è
+più facile da comprendere a colpo d'occhio. Non si tratta di cifre numerate da citare in seguito;
+sono ausili alla lettura. Una scala evidenzia un divario nella scala energetica o di latenza, e uno schizzo di tendenza mostra la direzione. Una miniatura a forma di tetto mostra se la larghezza di banda della memoria o la velocità di calcolo limitano le prestazioni, e una barra di dominanza mostra quale termine controlla il tempo di esecuzione totale. Quando una miniatura utilizza una scala logaritmica, ciò viene indicato all'interno dell'immagine.
+
+::: {layout-ncol=4}
+![](../11_hw_acceleration/images/svg/hw_acceleration_energy_ladder.svg){width="100%" fig-alt="Esempio visivo a margine: tre barre arancioni orizzontali su scala logaritmica confrontano l'accesso alla DRAM a 640 pJ, la moltiplicazione FP32 a 3,7 pJ e l'accesso alla SRAM a 0,5 pJ."}
+
+![](../04_data_engineering/images/svg/data_engineering_debt_compounding.svg){width="100%" fig-alt="Esempio visivo a margine: due curve crescenti che mostrano la divergenza del debito di dati all'aumentare del tasso di accumulo."}
+
+![](../12_benchmarking/images/svg/vol1_benchmarking_margin_002.svg){width="100%" fig-alt="Esempio visivo a margine: una miniatura del grafico a tetto che mostra un punto operativo della dimensione del batch che si sposta verso il tetto di calcolo."}
+
+![](../12_benchmarking/images/svg/vol1_benchmarking_margin_001.svg){width="100%" fig-alt="Esempio visivo a margine: due barre di latenza sovrapposte che mostrano come l'accelerazione dei componenti migliori solo parzialmente la latenza end-to-end."}
+:::
+
+Accanto a queste note visive, i **puntatori di navigazione marginali** non numerati collegano un'idea al capitolo che la introduce o la sviluppa, senza interrompere la prosa:
+
+- **`↩` Puntatore all'indietro:** Rimanda il lettore al capitolo precedente in cui è stato stabilito un principio, un vincolo o un modello di costo.
+- **`↪` Puntatore in avanti:** Rimanda il lettore al capitolo successivo, o all'appendice, in cui l'idea corrente viene sviluppata, misurata o applicata.
+- **`⇄` Contrasto:** Segnala un punto in cui due capitoli trattano lo stesso problema in modo diverso, in modo che il confronto sia visibile a colpo d'occhio.
+
+Un puntatore serve solo a orientare; quando una frase dipende da un altro capitolo, il riferimento rimane nel testo. Insieme, i diagrammi a pila, i grafici in miniatura e i puntatori a margine mantengono visibile il contesto del sistema ai margini, mentre un insieme coerente di convenzioni tipografiche e di didascalia organizza il testo principale.
+
+{{< include _conventions_it.qmd >}}
+
+::: {.content-visible when-format="html"}
+
+## Una Piattaforma di Apprendimento {#sec-about-platform .unlisted}
+
+Al di là delle convenzioni presenti sulla pagina, questo libro rappresenta la spina dorsale di un ecosistema di apprendimento più ampio. Il testo completo, i notebook interattivi, le slide delle lezioni, gli esercizi, i laboratori pratici e i materiali supplementari sono disponibili gratuitamente su [mlsysbook.ai](https://mlsysbook.ai), consentendo ai lettori di testare i modelli analitici di ciascun capitolo in codice eseguibile.
+
+## Un Libro di Testo Open-Source {#sec-about-open-source .unlisted}
+
+Questo libro è open source. Il testo completo, le figure e il sistema di compilazione sono disponibili su [mlsysbook.ai/git](https://mlsysbook.ai/git) e invito ogni lettore a contribuire. Questa apertura è intenzionale. Se l'ingegneria dell'IA deve diventare una disciplina condivisa anziché una raccolta di pratiche isolate, i suoi testi fondamentali devono essere accessibili a tutti. I sistemi di ML sono un campo plasmato da professionisti provenienti dall'industria, dal mondo accademico e dalla comunità open source di tutto il mondo. Un libro di testo che tratta questo campo dovrebbe riflettere tale ampiezza ed essere disponibile a tutti, indipendentemente dalla posizione geografica o dall'affiliazione istituzionale.
+
+I contributi dei lettori, che si tratti di correggere un errore, suggerire una spiegazione più chiara, aggiungere un esempio pratico o proporre nuovi contenuti, hanno migliorato sostanzialmente ogni capitolo. Le segnalazioni di problemi e le richieste di pull forniscono il meccanismo per questa collaborazione, e gli stessi materiali aperti supportano i docenti nell'adattare il libro all'uso in classe.
+
+:::
+
+::: {.content-visible when-format="pdf"}
+
+## Risorse Complementari {#sec-about-companion-resources .unlisted}
+
+Al di là delle convenzioni presenti sulla pagina, questo libro fa parte di un ecosistema di apprendimento più ampio. Il testo completo, i quaderni interattivi, le slide delle lezioni, gli esercizi, i laboratori pratici e i materiali supplementari sono disponibili online all'indirizzo **mlsysbook.ai**.
+
+Questo libro è anche open source. Il testo completo, le figure e il sistema di compilazione sono disponibili pubblicamente all'indirizzo **mlsysbook.ai/git** per i lettori che desiderano segnalare problemi, suggerire miglioramenti o contribuire direttamente, e i materiali di accompagnamento sono organizzati in modo che i docenti possano adottare il programma di studi in un corso.
+
+:::
+
+## Un Libro di Testo Vivente {#sec-about-living .unlisted}
+
+{{< include ../../shared/_includes/_living_textbook_it.qmd >}}
+
+## Utilizzo di Questo Libro in un Corso {#sec-book-using-book-course-f71c .unlisted}
+
+La struttura in sedici capitoli è stata sviluppata e testata in aula attraverso il corso CS249r presso l'Università di Harvard e il programma di [TinyML edX professional certificate](https://www.edx.org/professional-certificate/harvardx-tiny-machine-learning) [certificazione professionale TinyML di edX]. L'insegnamento dei principi dei sistemi, sia su microcontrollori a livello di kilobyte che su server multi-acceleratore, ha dimostrato che gli studenti apprendono più velocemente quando un unico quadro analitico (larghezza di banda della memoria, throughput di calcolo ed energia per operazione) attraversa ogni fase del corso. *Le leggi della fisica sono scalabili; cambiano solo i numeri*.
+
+Un docente di un corso semestrale può mantenere l'intera struttura in sedici capitoli, scegliendo però quanto approfondire ciascun argomento. Il percorso principale descritto di seguito si concentra sulle decisioni ingegneristiche che ogni professionista deve essere in grado di giustificare. Il programma si basa sullo scopo, gli obiettivi di apprendimento, gli esempi pratici, le fallacie e i punti di verifica di ciascun capitolo:
+
+1. **Parte I (Fondamenti):** Il corso si fonda sulla "iron law" (@sec-introduction-iron-law-ml-systems-c32a), per poi mostrare come i vincoli del carico di lavoro determinino l'architettura del sistema (@sec-ml-systems-analyzing-workloads-cbb8 e @sec-ml-systems-comparative-analysis-paradigm-selection-bf66). Si tracciano le sei fasi del ciclo di vita (@sec-ml-workflow-six-core-lifecycle-stages-00b0) dalla definizione del problema alla distribuzione, al monitoraggio e alla manutenzione, e si trattano la raccolta dei dati, le pipeline di preelaborazione, l'etichettatura, la struttura di archiviazione e l'integrità del dataset, in modo che gli studenti possano vedere come gli input grezzi diventano un feed di addestramento affidabile.
+2. **Parte II (Sviluppo e Addestramento):** Seguire una rete neurale, dalle operazioni matematiche in avanti e all'indietro [forward and backward] (@sec-neural-computation-neural-network-fundamentals-07e4) all'esecuzione end-to-end (@sec-neural-computation-inference-pipeline-5372). Confrontare le principali famiglie di architetture in base alle operazioni che eseguono, allo stato che memorizzano e alle dipendenze dai dati che impongono. Quindi, analizzare come i framework riducono il grafo di un modello a kernel, gestiscono la differenziazione automatica e la memoria tensoriale ed eseguono una fase di addestramento completa (@sec-ml-frameworks-putting-together-anatomy-training-step-c7f1), culminando nella diagnosi dei colli di bottiglia e nell'addestramento multi-GPU su singolo nodo (@sec-model-training-singlenode-multigpu-training-c87f).
+3. **Parte III (Ottimizzazione e Accelerazione):** Insegnare agli studenti a ottimizzare le prestazioni in base ai colli di bottiglia rilevati a livello di Dati, Algoritmo e Macchina. Si inizia con la valutazione e la potatura dei dati di training e si decide quando un dataset più piccolo è sufficiente (@sec-data-selection-decision-framework-0261). Si passa quindi alla potatura, alla distillazione e alla quantizzazione, insieme ai formati hardware necessari. Si mappano i modelli compressi sulle unità di calcolo e sulle gerarchie di memoria utilizzando il modello roofline (@sec-hardware-acceleration-roofline-model-42ff), la fusione del kernel e la pianificazione del compilatore, e verificate ogni accelerazione dichiarata con benchmark rigorosi a livello di componente, end-to-end e di consumo energetico (@sec-benchmarking-model-data-benchmarking-e0ca).
+4. **Parte IV (Implementazione e Operazioni):** Si porta il modello verificato in produzione tramite accodamento delle richieste, batching dinamico, runtime di servizio e modellazione dei costi. Si abbina il monitoraggio del rollout e del drift ai controlli di equità, interpretabilità, privacy, sicurezza ed energia riassunti in @sec-responsible-engineering-responsible-engineering-checklist-a038. Si conclude con la sintesi del budget accoppiato in @sec-synthesizing-ml-systems-ee10, che riconduce le quattro parti a un'unica disciplina ingegneristica.
+
+L'addestramento multi-nodo (@sec-model-training-scaling-beyond-single-node-a671), la ricerca di architetture neurali (@sec-model-compression-neural-architecture-search-cf12), il caso di studio sull'implementazione clinica (@sec-ml-operations-clinaiops-case-study-5d5d) e le derivazioni in appendice sono ottimi moduli opzionali o letture di progetto. I docenti che tengono corsi o seminari di breve durata possono anche suddividere il libro in base alle sue parti:
+
+- **Parti I–II** costituiscono un semestre introduttivo su come vengono specificati, costruiti e addestrati i sistemi di ML.
+- **Parti III–IV** costituiscono un semestre applicativo sull'ottimizzazione, il benchmarking, la distribuzione e la gestione dei modelli in produzione.
+- **Le Sole Introduzioni alle Parti** offrono una panoramica completa delle leggi quantitative che governano i sistemi di ML, ideale per corsi introduttivi o seminari per dirigenti.
+
+::: {.content-visible when-format="html"}
+A supporto di questi formati, sono disponibili slide, esercizi e risorse per i docenti all'indirizzo [mlsysbook.ai](https://mlsysbook.ai).
+:::
+
+::: {.content-visible when-format="pdf"}
+Per supportare questi formati, diapositive delle lezioni, compiti e risorse per i docenti sono disponibili su **mlsysbook.ai**.
+:::
+
+<!--
+
+## Copyright and Licensing {#sec-book-copyright-licensing-2538 .unlisted}
+
+::: {.content-visible when-format="html"}
+© Vijay Janapa Reddi and MIT Press. This work is distributed under the [Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License (CC BY-NC-ND 4.0)](https://creativecommons.org/licenses/by-nc-nd/4.0). The source is available at [mlsysbook.ai/git](https://mlsysbook.ai/git).
+:::
+
+::: {.content-visible when-format="pdf"}
+© Vijay Janapa Reddi and MIT Press. This work is distributed under the Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License (CC BY-NC-ND 4.0). The source is available at **mlsysbook.ai/git**.
+:::
+-->

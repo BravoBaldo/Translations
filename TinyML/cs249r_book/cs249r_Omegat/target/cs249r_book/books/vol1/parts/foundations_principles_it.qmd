@@ -1,0 +1,35 @@
+---
+format:
+  html:
+    number-sections: false
+---
+
+# Principi Fondamentali {.unnumbered}
+
+L'introduzione ha sostenuto, attraverso una "amara lezione", che il progresso nel machine learning deriva da metodi generali che scalano con i dati e la potenza di calcolo, e ha individuato la "iron law" che tiene conto del costo di tale scalabilità. La Parte I stabilisce i fondamenti su cui si basa tale calcolo: dove un sistema può fisicamente funzionare, quando i suoi vincoli devono essere noti e come vengono progettati i dati da cui apprende. Attraverso queste scelte, la complessità in un sistema di machine learning spesso si sposta anziché scomparire, anche dopo che una buona progettazione ha eliminato la complessità accidentale. Essa si sposta tra i tre domini della tassonomia D·A·M: Dati come informazione, Algoritmo come logica e Macchina come fisica. Semplificare un dominio può gravare sugli altri. Una pipeline di caratteristiche realizzata manualmente riduce la complessità algoritmica ma richiede un maggiore sforzo di ingegneria dei dati, mentre un modello più ampio assorbe dati disordinati spostando la complessità sull'hardware che deve addestrarlo ed elaborarlo. Questa euristica della conservazione della complessità ricorre in tutto il volume, e i limiti quantitativi, i modelli e i principi all'inizio di ciascuna parte descrivono i vincoli che emergono ovunque risieda la complessità.
+
+Questi principi non sono né best practice transitorie che si evolvono con i framework, né leggi incondizionate della natura. Ogni riquadro dei principi si apre indicandone lo status epistemico (vincolato, decomposizione, modello adattato, politica o euristica) e ognuno è valido solo in base alle ipotesi che enuncia. I due principi della Parte I riguardano i dati, di cui ogni decisione fondamentale deve tenere conto. Il primo regola ciò che un modello può apprendere dai suoi input, e il secondo regola il costo fisico del trasferimento di tali input alla macchina.
+
+::: {#pri-data-as-code .callout-principle title="Il principio dei dati come codice"}
+
+**Euristica**: I dati fungono da codice sorgente del sistema di ML. Una modifica al dataset di addestramento può alterare il comportamento appreso dal sistema.
+In questo contesto, per comportamento appreso si intende la mappatura input-output addestrata; $\text{Train}$ indica il processo di addestramento e $\approx$ indica una dipendenza qualitativa piuttosto che un'uguaglianza predittiva. L'architettura del modello, l'inizializzazione, la configurazione dell'ottimizzatore e la stocasticità dell'addestramento sono inclusi nella procedura di addestramento.
+$$ \text{Learned Behavior} \approx \text{Train}(\text{Training Data}, \text{Training Procedure}) $$
+
+**Implicazione**: L'ingegneria dei dati richiede lo stesso rigore dell'ingegneria del software. I dataset devono essere versionati (come Git), testati con test unit (controlli di qualità dei dati) e sottoposti a debug. Eliminare una riga di dati di addestramento può alterare il modello ricostruito, proprio come eliminare una riga di codice può alterare un artefatto compilato.
+
+:::
+
+Se i dati fungono da codice sorgente, non sono semplicemente un artefatto logico; possiedono anche proprietà fisiche che vincolano l'architettura del sistema quando dati ed elaborazione occupano posizioni diverse. Trasferire terabyte di dati grezzi provenienti da sensori o dati testuali attraverso una connessione con risorse limitate richiede molto più tempo ed energia rispetto al trasferimento della logica di addestramento o di interrogazione nel luogo in cui quei byte risiedono già.
+
+::: {#pri-data-gravity .callout-principle title="Principio di gravità dei dati"}
+
+**Euristica**: Man mano che il volume dei dati ($\DataVolume$) aumenta, il trasferimento del dataset può costare di più rispetto all'invio di una query o di un payload di codice molto più piccolo sullo stesso collegamento con risorse limitate [@mccrory2010datagravity].
+Qui, il costo indica una metrica di trasferimento alla volta, come il tempo di trasferimento trascorso o i byte inviati, in condizioni di collegamento identiche; non combina latenza e larghezza di banda in un'unica quantità.
+$$ \text{Cost to transfer dataset} \gg \text{Cost to transfer query or code} \quad \text{in this regime} $$
+
+**Implicazione**: I dataset di grandi dimensioni possono diventare il centro gravitazionale dell'architettura. I sistemi possono spostare l'elaborazione verso i dati inviando query o codice al layer di archiviazione, anziché spostare i dati verso l'elaborazione scaricando ripetutamente grandi set di dati.
+
+:::
+
+Insieme, questi due principi stabiliscono che i dati possono essere sia il programma logico che un punto di ancoraggio fisico di un sistema di ML. La Parte I sviluppa queste implicazioni come una catena di dipendenze. @Sec-ml-systems deriva dai limiti fisici entro i quali un sistema può essere eseguito. @Sec-ml-workflow trasporta questi vincoli lungo tutto il ciclo di vita, dove un vincolo scoperto in ritardo costringe a rielaborare ogni artefatto a monte che si basava sulla sua assenza. @Sec-data-engineering costruisce la pipeline che trasforma entrambi i principi sui dati in pratica ingegneristica, gestendo le versioni di ciò da cui il modello apprende, controllando al contempo i costi di spostamento di massa e fornendo input alla stessa velocità con cui l'acceleratore li consuma. Ignorare qualsiasi collegamento restituisce complessità come costo di integrazione: un modello accurato che non può essere eseguito, un flusso di lavoro che non può riprodurre i suoi input o una pipeline i cui output non corrispondono più alle condizioni di implementazione.

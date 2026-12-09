@@ -1,0 +1,167 @@
+# =============================================================================
+# VOLUME I EPUB CONFIGURATION
+# =============================================================================
+# Builds only Volume I: Introduction as EPUB
+#
+# Usage:
+#   cp config/_quarto-epub-vol1.yml _quarto.yml
+#   quarto render --to epub
+# =============================================================================
+
+project:
+  pre-render:
+    - ../tools/build_notation.py
+  type: book
+  output-dir: _build/ita/epub-vol1
+  execute-dir: project
+  post-render:
+    - shared/scripts/clean_svgs.py
+    - shared/scripts/epub_postprocess.py
+
+  preview:
+    browser: false
+    navigate: false
+
+book:
+  output-file: Sistemi-di-Machine-Learning-Vol1
+  favicon: shared/assets/images/icons/favicon.png
+  cover-image: vol1/covers/cover-hardcover-book-vol1_it.png
+  cover-image-alt: "Copertina del libro Introduzione ai Sistemi di Machine Learning di Vijay Janapa Reddi, con una rete radiale astratta di nodi blu, turchesi, grigi e rossi."
+
+  title: "Introduzione ai Sistemi di Machine Learning"
+
+  date: today
+  date-format: long
+
+  author:
+    name: "Prof. Vijay Janapa Reddi"
+    email: vj@eecs.harvard.edu
+    url: https://vijay.seas.harvard.edu/
+    affiliations:
+      - name: "Harvard University"
+        department: "School of Engineering and Applied Sciences"
+        city: "Cambridge"
+        state: "MA"
+        country: "USA"
+    corresponding: true
+    roles: "Autore, editore e curatore."
+    orcid: "0000-0002-5259-7721"
+
+  abstract: |
+    I sistemi di machine learning sono sistemi informatici il cui comportamento viene appreso dai dati anziché essere scritto manualmente. Costruirne uno significa progettare i dati che addestrano il modello, gli algoritmi che lo definiscono e le macchine che lo eseguono come un unico progetto, perché una debolezza in uno qualsiasi di questi elementi limita l'intero sistema. I progressi nell'apprendimento automatico derivano principalmente da metodi generali che migliorano con l'aumentare dei dati e della potenza di calcolo, quindi il sistema che ospita un modello determina sempre più ciò che il modello può realizzare.
+
+    Questo libro sviluppa questi principi su una singola macchina, dove ogni vincolo è visibile e misurabile. Illustra come le impostazioni di implementazione, dal data center al microcontrollore, definiscano i budget per memoria, potenza e tempo di risposta, e come l'ingegneria dei dati limiti ciò che un modello può apprendere. Segue un modello dalla matematica all'hardware, passando per il calcolo neurale, le architetture, i framework e l'addestramento. Tratta quindi l'ottimizzazione attraverso la selezione dei dati, la compressione del modello e l'accelerazione hardware, con benchmark per verificare ogni miglioramento, e si conclude con la distribuzione, la gestione e l'ingegneria responsabile in produzione.
+
+    Ogni scelta progettuale viene valutata in termini di latenza, throughput, memoria ed energia. I lettori impareranno a individuare i colli di bottiglia, a prevedere l'effetto di un'ottimizzazione prima di applicarla e a implementare i modelli con un solido giudizio ingegneristico. Il libro presuppone esperienza di programmazione e conoscenze matematiche a livello universitario, ma non alcuna conoscenza pregressa di sistemi di apprendimento automatico, ed è rivolto a studenti universitari avanzati, laureati e professionisti nel campo dell'informatica e dell'ingegneria.
+
+  repo-url: https://github.com/harvard-edge/cs249r_book
+
+  page-footer:
+    left: |
+      Scritto, curato e redatto dal Prof. Vijay Janapa Reddi (Harvard University)
+    right: |
+      Realizzato con <a href="https://quarto.org/">Quarto</a>.
+
+  chapters:
+    # `type: book` requires the first chapter to be literally `index.qmd`.
+    # The build workflow creates it as a symlink to `index-vol1.qmd` per-job.
+    - index.qmd
+
+    # Volume I Frontmatter
+    - vol1/frontmatter/dedication_it.qmd
+    - vol1/frontmatter/foreword_it.qmd
+    - vol1/frontmatter/author_note_it.qmd
+    - vol1/frontmatter/about_it.qmd
+    - vol1/frontmatter/acknowledgements_it.qmd
+    - vol1/frontmatter/ai_use_it.qmd
+    - vol1/frontmatter/notation_it.qmd
+
+    # Introduction (frames the whole book; un-parted)
+    - vol1/01_introduction/01_introduction_it.qmd
+
+    # Part I: Foundations
+    - part: "Foundations"
+      chapters:
+        - vol1/parts/foundations_principles_it.qmd
+        - vol1/02_system_paradigms/02_system_paradigms_it.qmd
+        - vol1/03_ml_lifecycle/03_ml_lifecycle_it.qmd
+        - vol1/04_data_engineering/04_data_engineering_it.qmd
+
+    # Part II: Build
+    - part: "Build"
+      chapters:
+        - vol1/parts/build_principles.qmd
+        - vol1/05_nn_computation/05_nn_computation.qmd
+        - vol1/06_nn_architectures/06_nn_architectures.qmd
+        - vol1/07_frameworks/07_frameworks.qmd
+        - vol1/08_training/08_training.qmd
+
+    # Part III: Optimize
+    - part: "Optimize"
+      chapters:
+        - vol1/parts/optimize_principles.qmd
+        - vol1/09_data_selection/09_data_selection.qmd
+        - vol1/10_model_compression/10_model_compression.qmd
+        - vol1/11_hw_acceleration/11_hw_acceleration.qmd
+        - vol1/12_benchmarking/12_benchmarking.qmd
+
+    # Part IV: Deploy
+    - part: "Deploy"
+      chapters:
+        - vol1/parts/deploy_principles.qmd
+        - vol1/13_model_serving/13_model_serving.qmd
+        - vol1/14_ml_ops/14_ml_ops.qmd
+        - vol1/15_responsible_engr/15_responsible_engr.qmd
+
+    # Conclusion (synthesizes the whole book; un-parted) + back matter
+    - vol1/16_conclusion/16_conclusion.qmd
+    - vol1/backmatter/references.qmd
+
+    - part: "Appendices"
+      chapters:
+        - vol1/backmatter/appendix_dam.qmd
+        - vol1/backmatter/appendix_data.qmd
+        - vol1/backmatter/appendix_algorithm.qmd
+        - vol1/backmatter/appendix_machine.qmd
+        - vol1/backmatter/appendix_assumptions.qmd
+    - vol1/backmatter/glossary/glossary.qmd
+
+bibliography:
+  - references.bib
+
+lang: "it-IT"
+
+language: config/shared/base/crossref-labels_it.yml
+
+format:
+  epub:
+    identifier: "https://mlsysbook.ai/epub/vol1"
+    contributor: "Harvard University, School of Engineering and Applied Sciences"
+    subject: "Machine Learning, Computer Science, Engineering, Artificial Intelligence, Systems Design"
+    type: "Text"
+    format: "application/epub+zip"
+    source: "https://mlsysbook.ai"
+    toc: true
+    toc-depth: 3
+    toc-title: "Sommario"
+    epub-chapter-level: 1
+    epub-cover-image: "vol1/covers/cover-image-title-vol1_it.png"
+    epub-title-page: true
+    css:
+      - "vol1/styles/epub.css"
+      - "shared/assets/styles/epub/layout.css"
+      - "shared/assets/styles/epub/callouts.css"
+    code-overflow: wrap
+    number-sections: false
+    number-depth: 3
+    fig-align: center
+    link-citations: true
+
+metadata-files:
+  - config/shared/base/custom-numbered-blocks.yml
+  - config/shared/base/execute-env.yml
+  - config/shared/base/diagram.yml
+  - config/shared/base/citation-style.yml
+  - config/shared/epub/filters.yml
+  - config/shared/epub/filter-metadata.yml
+  - config/shared/vol1/filter-metadata-paths.yml

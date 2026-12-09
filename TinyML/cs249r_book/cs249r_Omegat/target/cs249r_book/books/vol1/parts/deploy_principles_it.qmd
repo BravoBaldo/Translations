@@ -1,0 +1,69 @@
+---
+format:
+  html:
+    number-sections: false
+---
+
+# Principi di Implementazione {.unnumbered}
+
+Il codice può essere corretto e i benchmark eccellenti, eppure il sistema può fallire. La Parte III si è conclusa con benchmark il cui generatore di carico decide quando arriva ogni richiesta e i cui dati di test rimangono fissi. La Parte IV passa da questo ambiente controllato alla produzione, dove i sistemi di machine learning devono affrontare l'ulteriore minaccia del decadimento silenzioso. Un sistema di machine learning può continuare a produrre output affidabili, ben formattati ma errati, mentre il mondo reale si discosta dalla distribuzione di addestramento. In fase di implementazione, l'ambiente dati sfugge al controllo dell'ingegnere e può sollecitare l'algoritmo addestrato e la macchina di erogazione in modi non previsti dal set di test. L'affidabilità è quindi un ciclo di controllo continuo di co-progettazione D·A·M piuttosto che un controllo una tantum prima del rilascio. I principi qui descritti definiscono i requisiti e i modelli diagnostici per tale affidabilità.
+
+::: {#pri-verification-gap .callout-principle title="Il divario della verifica"}
+
+**Policy**: La verifica statistica è valida solo su una popolazione di implementazione definita $\DeploymentDistribution$, distanza tra attività $\TaskDistance$, tolleranza agli errori delle attività $\TaskErrorTolerance$ e probabilità di errore tollerata $\ToleratedFailureProbability$, stimate mediante una procedura a campione finito a un livello di confidenza dichiarato:
+$$ \Pr_{(\ModelInput,\ExampleLabel)\sim \DeploymentDistribution}\!\left[\TaskDistance(\ModelPredictor(\ModelInput),\ExampleLabel) \leq \TaskErrorTolerance\right] \geq 1-\ToleratedFailureProbability$$
+
+**Implicazione**: Il processo di implementazione funziona come un ciclo di controllo continuo, non come un trasferimento unidirezionale. Poiché nessuna suite di test può coprire ogni possibile input reale, i sistemi di produzione devono monitorare continuamente gli input in tempo reale, l'incertezza predittiva e i risultati etichettati per ricalcolare le prestazioni e gestire gli errori in modo controllato quando le condizioni operative escono dall'intervallo validato.
+
+:::
+
+Il divario di verifica implica che la valutazione finita può stimare il comportamento solo su una popolazione definita, con un certo grado di incertezza. Tali stime possono deteriorarsi man mano che i dati di produzione divergono dai dati utilizzati per effettuarle.
+
+::: {#pri-statistical-drift .callout-principle title="Diagnostica della deriva statistica"}
+
+**Modello adattato**: La divergenza tra le distribuzioni di produzione e di riferimento non determina di per sé se l'accuratezza cambia; su un intervallo di implementazione misurato, i risultati etichettati possono adattarsi a una relazione lineare locale:
+$$ \AccuracyAfterDeployment(\DeploymentAge) \approx \InitialAccuracy - \FittedSensitivity\cdot \StatisticalDivergence $$
+dove $\CurrentDistribution$ è la distribuzione dei dati al tempo $\DeploymentAge$ dopo l'implementazione e $\TrainingDistribution$ è la distribuzione di addestramento (di riferimento). Il termine $\InitialAccuracy$ rappresenta le prestazioni del modello su $\TrainingDistribution$, $\StatisticalDivergence$ è la divergenza statistica tra le distribuzioni corrente e di riferimento e $\FittedSensitivity$ viene adattata dai risultati etichettati anziché inferita dalla sola divergenza. Si consideri un modello di scoring del credito addestrato sul comportamento dei mutuatari del 2020. Due anni dopo, l'inflazione aumenta, i tassi di interesse cambiano e le politiche di prestito si modificano. Il sistema continua a produrre punteggi, ma la relazione statistica tra input e risultati potrebbe essere cambiata; il monitoraggio dei risultati etichettati determina se l'accuratezza reale è diminuita mentre i registri degli errori convenzionali sono rimasti invariati. A differenza di molti guasti software tradizionali, che spesso si manifestano con arresti anomali, eccezioni o segnali espliciti di stato del servizio, i sistemi di ML possono fallire silenziosamente perché l'ambiente cambia anche quando il codice e l'infrastruttura rimangono invariati. Questa linearizzazione di primo ordine si applica solo all'intervallo misurato; la relazione dipende dal modello e può essere non lineare per derive elevate.
+
+**Implicazione**: L'osservabilità deve estendersi oltre le metriche di sistema (latenza, errori) per combinare i segnali di deriva statistica con i risultati etichettati. Un sistema può rimanere operativo anche se la qualità della previsione cambia, ma il solo monitoraggio della deriva non è sufficiente a stabilire un degrado.
+
+:::
+
+La deriva esterna non è l'unica minaccia. Anche quando il mondo si ferma, la pipeline di erogazione stessa può divergere dal modello validato offline.
+
+::: {#pri-training-serving-skew .callout-principle title="Diagnostica dell'asimmetria tra training e server"}
+
+**Euristica**: I percorsi del codice di training e di erogazione possono divergere su input identici, e tale divergenza è misurabile anche senza etichette. Per i punteggi dei modelli scalari, definiamo la divergenza tra training e server come la differenza assoluta attesa tra le due funzioni su una data distribuzione di input di confronto:
+$$ \TrainingServingSkew= \mathbb{E}[|\ServingPathPredictor(\ModelInput) - \TrainingPathPredictor(\ModelInput)|] $$
+La relazione esatta tra $\TrainingServingSkew$ e l'accuratezza dipende dalla funzione di perdita, dalla geometria del confine decisionale e dalla distribuzione di produzione. Una divergenza non spiegata indebolisce l'ipotesi che la validazione offline stimi il comportamento di produzione e può causare una perdita di accuratezza silenziosa, ma $\TrainingServingSkew$ non è un'equazione universale di perdita di accuratezza. Questa divergenza deriva da una logica di preelaborazione incoerente, da diverse implementazioni di librerie, da valori di funzionalità obsoleti o da cambiamenti di stato dell'ambiente tra i due percorsi del codice.
+
+**Implicazione**: La coerenza delle feature è un requisito architetturale, non solo una buona pratica. I feature store vanno oltre la semplice memorizzazione nella cache per ridurre la distorsione centralizzando le definizioni e il recupero delle feature, tuttavia i team hanno ancora bisogno di validazione per la freschezza, la correttezza in un dato momento, la preelaborazione, l'esecuzione del modello e la parità di post-elaborazione. Anche differenze minime (ridimensionamento PIL vs. OpenCV, normalizzazione FP64 vs. FP32) possono sommarsi e produrre un degrado silenzioso dell'accuratezza che il monitoraggio standard potrebbe non rilevare.
+
+:::
+
+Preservare l'accuratezza statistica contro la deriva e la distorsione è solo metà del contratto di produzione; la previsione deve anche arrivare prima che si chiuda la finestra decisionale. Un sistema di imaging medicale che rileva i tumori con una precisione del 99% ma impiega 30 secondi per scansione potrebbe non rispettare la scadenza del flusso di lavoro clinico, e un modello di percezione per veicoli autonomi che classifica correttamente gli ostacoli in 200 ms invece di 50 ms potrebbe non rispettare la scadenza per la frenata. I modelli implementati sensibili alla latenza operano quindi con un budget temporale rigoroso, perché una previsione corretta che arriva troppo tardi non ha alcun valore operativo ed è funzionalmente equivalente a non restituire alcuna previsione.
+
+::: {#pri-latency-budget .callout-principle title="Principio del budget di latenza"}
+
+**Policy**: In base alla contabilità del percorso di richiesta seriale, la latenza end-to-end è la somma dei ritardi di rete, preelaborazione, inferenza, postelaborazione e accodamento, e un'implementazione rispetta la sua scadenza solo a un quantile di completamento specificato:
+$$ \EndToEndRequestLatency= \NetworkLatency+ \PreprocessingLatency+ \InferenceLatency+ \PostprocessingLatency+ \QueueingLatency, \qquad \Pr[\EndToEndRequestLatency\leq \CompletionDeadline] \geq \TargetCompletionQuantile$$
+
+**Implicazione**: Nei sistemi di gestione delle richieste sensibili alla latenza, il prodotto seleziona la scadenza e il quantile di completamento accettabile, ad esempio 0,95, 0,99 o 0,999, e il throughput viene ottimizzato entro tale vincolo. I sistemi di gestione delle richieste devono quindi implementare controlli per la latenza di coda, come il batching dinamico con timeout, che sacrifica il throughput complessivo per rispettare la scadenza di latenza della richiesta più vecchia in coda, o le richieste con hedging, che utilizzano la capacità disponibile per duplicare le query lente.
+
+:::
+
+Un sistema può soddisfare i suoi SLO di latenza, rilevare variazioni di distribuzione misurate e mantenere la coerenza tra addestramento ed erogazione, pur causando danni sistematici. I principi precedenti affrontano i guasti silenziosi in termini di correttezza e qualità del servizio; questo affronta i guasti che degradano l'equità attraverso l'amplificazione silenziosa.
+
+::: {#pri-bias-feedback .callout-principle title="Modello di feedback di bias"}
+
+**Modello adattato**: Quando gli output influenzano gli input futuri, la disparità odierna diventa un input per il ciclo di addestramento successivo, quindi la disparità si evolve come un sistema dinamico anziché rimanere fissa. Sia $\GroupDisparity(\FeedbackIntervalCount) \geq 0$ l'entità della disparità per il gruppo $\SubgroupIndex$ rispetto a un gruppo di riferimento specificato dopo $\FeedbackIntervalCount$ intervalli di feedback fissi. In assenza di un intervento efficace e con un fattore di feedback adimensionale approssimativamente costante $\BiasFeedbackFactor> 0$, la disparità può evolvere come:
+$$ \GroupDisparity(\FeedbackIntervalCount) \approx \GroupDisparity(0) \cdot \BiasFeedbackFactor^{\FeedbackIntervalCount}$$
+dove $\GroupDisparity(0)$ è l'entità iniziale della disparità rispetto a quel gruppo di riferimento e $\BiasFeedbackFactor$ viene stimato per ogni intervallo di feedback. Si consideri un modello di approvazione dei prestiti che nega il credito con maggiore frequenza ai richiedenti provenienti da comunità storicamente svantaggiate. I richiedenti a cui viene negato il prestito non possono costruire una storia creditizia, il che rende le future richieste più deboli, aumentando di conseguenza i futuri tassi di rifiuto. L'accuratezza del modello sulla sua distribuzione di addestramento rimane stabile, ma la popolazione a cui si rivolge è stata rimodellata dalle sue stesse decisioni. Quando $\BiasFeedbackFactor> 1$ in base a queste ipotesi, il ciclo di feedback si autoalimenta; Quando $\BiasFeedbackFactor\leq 1$, le dinamiche modellate sono stabili o smorzate. Le implementazioni reali possono anche essere non lineari, saturanti o modificate da interventi.
+
+**Implicazione**: L'equità funge da vincolo di stabilità nel ciclo di controllo dell'implementazione, piuttosto che da verifica post-implementazione una tantum. Laddove l'impatto rilevante lo giustifichi e la raccolta o l'utilizzo di attributi di gruppo sia lecito e giustificato, i sistemi devono monitorare le metriche di performance disaggregate per i gruppi demografici rilevanti con lo stesso rigore applicato ai percentili di latenza, poiché una regressione di bias può risultare invisibile all'accuratezza aggregata, così come una violazione della latenza di coda può risultare invisibile alla latenza media.
+
+:::
+
+Nel loro insieme, i cinque principi definiscono un ciclo di controllo dell'implementazione. Il ciclo stabilisce cosa supportano le evidenze offline, osserva il sistema in tempo reale e il suo ambiente, interviene solo quando un errore misurato giustifica un intervento e rivaluta il criterio di servizio, predittivo o di sottogruppo pertinente. Questi principi separano la diagnosi dalla risposta. Un segnale di monitoraggio restringe l'indagine, ma non prescrive un intervento automatico né dimostra di per sé che la qualità end-to-end si è già degradata.
+
+La Parte IV concretizza tale ciclo di controllo. @Sec-model-serving crea un'infrastruttura che rispetta i budget di latenza in presenza di traffico variabile e mostra come la divergenza di pre-elaborazione sul percorso della richiesta comprometta la parità tra training e distribuzione. @Sec-ml-operations rileva derive e skew durante il ciclo di vita operativo del modello, preservando al contempo le prove necessarie per la diagnosi e la risposta. @Sec-responsible-engineering considera l'equità e il feedback come dinamiche di implementazione misurabili, anziché come un controllo di conformità una tantum. @Sec-conclusion conclude quindi il quadro riunendo questi controlli di produzione, i limiti quantitativi e i modelli delle parti precedenti in un unico framework per il ragionamento sull'intera architettura.

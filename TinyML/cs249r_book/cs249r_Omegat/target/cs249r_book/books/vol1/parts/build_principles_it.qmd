@@ -1,0 +1,37 @@
+---
+format:
+  html:
+    number-sections: false
+---
+
+# Principi di Sviluppo {.unnumbered}
+
+La costruzione [building] di un sistema di "machine learning"  [apprendimento automatico] richiede più che l'assemblaggio dei componenti del modello; richiede la gestione del flusso di informazioni ed energia attraverso il silicio. La Parte I ha definito dove un sistema può essere eseguito, quando i suoi vincoli devono essere noti e come vengono forniti i dati, stabilendo che i dati sono sia il programma che un punto di ancoraggio fisico di ogni sistema di ML. Con questo punto di ancoraggio in posizione, la Parte II si concentra sull'interazione algoritmo-macchina, chiedendosi *come* i modelli matematici vengano co-progettati attorno ai limiti fisici dell'hardware che deve eseguirli. La "amara lezione" privilegia i metodi generali che assorbono più potenza di calcolo, ma ogni metodo di questo tipo deve comunque essere compatibile con la macchina che lo esegue. I principi qui presentati partono dal calcolo che determina perché certe architetture hanno successo mentre altre falliscono su larga scala. Questo calcolo, la "iron law" [legge ferrea], è in uso fin dall'introduzione; viene qui enunciato come principio perché ogni capitolo di questa parte valuta le proprie decisioni in base ad esso.
+
+::: {#pri-iron-law .callout-principle title="La iron law dei sistemi ML"}
+
+**Decomposizione**: Sia $\Time$ il tempo idealizzato in secondi. Lungo gli assi D·A·M, il tempo del carico di lavoro si fattorizza come $\Time = (\text{Samples/Task}) \times (\text{FLOPs/Sample}) \times (\text{Seconds/FLOP})$, dove i primi due fattori si moltiplicano per ottenere un numero fisso di operazioni in virgola mobile $\Operations$. In termini fisici, $\DataVolume$ è il volume dei dati in byte, $\Bandwidth$ è la larghezza di banda effettiva della memoria o del percorso di rete rilevante in byte/s, $\PeakRate$ è la velocità di calcolo di picco in FLOP/s, $\EfficiencyHw$ è l'efficienza di utilizzo dell'hardware adimensionale e $\Latency$ è l'overhead di latenza fisso in secondi (come l'avvio di un kernel o un round trip di rete). Analizzando come la macchina esegue tali operazioni in questi termini, otteniamo la somma serializzata:
+$$ \Time = \frac{\DataVolume}{\Bandwidth} + \frac{\Operations}{\PeakRate \cdot \EfficiencyHw} + \Latency $$
+La trattazione completa è disponibile in @sec-introduction-iron-law-ml-systems-c32a.
+
+Quando il trasferimento dei dati e il calcolo si sovrappongono sull'hardware moderno, il tempo effettivo di esecuzione segue il percorso critico e non può essere inferiore alla più lenta di queste fasi più l'eventuale latenza fissa che rimane al di fuori della sovrapposizione. La lezione pratica riguarda la dominanza, non la somma incondizionata.
+
+**Implicazione**: L'ottimizzazione è raramente esente da compromessi. Ridurre un fattore o un termine spesso sposta il collo di bottiglia su un altro. Ad esempio, saltare i pesi con valore zero sparsi in modo irregolare in un modello (sparsità non strutturata) riduce $\text{FLOPs/Sample}$ e quindi le operazioni aritmetiche eseguite $\Operations$. Il modello deve però anche memorizzare e leggere le posizioni dei pesi rimanenti, e questo traffico di indicizzazione può aumentare il tempo di trasferimento dati $(\DataVolume/\Bandwidth)$ e gonfiare i $\text{Seconds/FLOP}$ effettivi. Un'ottimizzazione migliora il tempo di esecuzione effettivo solo nella misura in cui accorcia il percorso critico sull'hardware di destinazione.
+
+:::
+
+La "iron law" elenca i termini che governano il tempo di esecuzione, ma non dice quale termine un dato modello metterà sotto pressione per primo. @Sec-ml-systems ha introdotto la parte hardware del contratto sul silicio, definendo i limiti di larghezza di banda, potenza di calcolo di picco, overhead, capacità di memoria e consumo energetico offerti da ciascun livello di implementazione. Il contratto è qui enunciato come principio perché la scelta di un'architettura modello implica l'impegno a livello algoritmico prima ancora dell'esecuzione di qualsiasi codice.
+
+::: {#pri-silicon-contract .callout-principle title="Il contratto del silicio"}
+
+**Euristica**: Una piattaforma target definisce i limiti dei tre termini temporali della "Iron Law": larghezza di banda della memoria $\Bandwidth$, velocità di calcolo massima $\PeakRate$ e overhead fisso di esecuzione o comunicazione $\Latency$—insieme ai prerequisiti di capacità di memoria ed energia che determinano cosa può essere eseguito. Ogni architettura di modello, in un dato regime di carico di lavoro, si impegna in anticipo a raggiungere per prima uno di questi limiti.
+
+- **ResNet-50**: Presuppone calcoli in virgola mobile ad alta densità. Nell'addestramento batch o nell'inferenza su acceleratori, è spesso limitato dalla potenza di calcolo, dove le prestazioni sono limitate da $\Operations/(\PeakRate \cdot \EfficiencyHw)$.
+- **GPT-2/Llama**: Presuppone un accesso alla memoria ad alta larghezza di banda durante la decodifica autoregressiva, che genera un token alla volta e rilegge ogni peso per ciascun token. Con batch di piccole dimensioni, il collo di bottiglia è spesso la larghezza di banda, dove le prestazioni sono limitate dal rapporto $\DataVolume/\Bandwidth$.
+- **DLRM**: Presuppone tabelle di embedding di grandi dimensioni e ricerche sparse. Le sue prestazioni sono influenzate sia dalla capacità che dalla larghezza di banda, poiché dipendono dalla possibilità che le tabelle di embedding si adattino alla gerarchia di memoria disponibile e dalla velocità con cui è possibile gestire gli accessi sparsi.
+
+**Implicazione**: Progettare un modello senza sapere quale risorsa hardware saturerà è come progettare un ponte senza conoscerne la resistenza dell'acciaio. La progettazione deve mirare al collo di bottiglia.
+
+:::
+
+Insieme, la iron law e il contratto del silicio definiscono ogni decisione di progettazione nella Parte II. @Sec-neural-computation conta le operazioni, le attivazioni e i gradienti che un modello neurale impegna la macchina. @Sec-network-architectures mostra come l'organizzazione di questi calcoli determina l'intensità aritmetica di un modello e, di conseguenza, la parte del contratto relativa all'architettura. @Sec-ml-frameworks segue la traduzione delle operazioni del modello in esecuzione hardware e individua l'overhead fisso che tale traduzione comporta. @Sec-model-training ripete quindi il passaggio risultante migliaia di volte, finché i limiti di memoria, tempo e costi non determinano cosa una singola macchina può addestrare.

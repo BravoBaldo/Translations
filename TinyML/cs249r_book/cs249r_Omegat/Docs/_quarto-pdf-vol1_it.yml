@@ -1,0 +1,216 @@
+# =============================================================================
+# VOLUME I PDF CONFIGURATION (Single-spaced, 9pt — regular layout)
+# =============================================================================
+# Builds the complete Volume I manuscript
+#
+# Usage:
+#   cp config/_quarto-pdf-vol1.yml _quarto.yml
+#   quarto render --to titlepage-pdf
+#
+# For the double-spaced copy-editing PDF, use:
+#   cp config/_quarto-pdf-vol1-copyedit.yml _quarto.yml
+#   quarto render --to titlepage-pdf
+# =============================================================================
+
+project:
+  pre-render:
+    - ../tools/build_notation.py
+  output-dir: _build/ita/pdf-vol1
+  post-render:
+    - shared/scripts/save_latex_log.py
+    - shared/scripts/clean_svgs.py
+    - shared/scripts/mit_press/generate_figure_list.py
+
+book:
+  output-file: Sistemi-di-Machine-Learning-Vol1
+  favicon: shared/assets/images/icons/favicon.png
+  cover-image: vol1/covers/cover-hardcover-book-vol1_it.png
+  cover-image-alt: "Copertina del libro Introduzione ai Sistemi di Machine Learning di Vijay Janapa Reddi, con una rete radiale astratta di nodi blu, turchesi, grigi e rossi."
+
+  title: "Introduzione ai Sistemi di Machine Learning"
+
+  date: today
+  date-format: long
+
+  author:
+    name: Vijay Janapa Reddi
+    email: vj@eecs.harvard.edu
+    url: https://vijay.seas.harvard.edu/
+    affiliations: Harvard University
+    corresponding: true
+    roles: "Autore, editore e curatore."
+
+  abstract: |
+    L'ingegneria dei sistemi di machine learning è una disciplina governata da leggi fisiche. La larghezza di banda della memoria, l'intensità aritmetica, i limiti di potenza e la velocità di trasferimento dei dati – non le convenzioni ingegneristiche – determinano quali architetture hanno successo e quali falliscono. L'intero ciclo di vita di un sistema di apprendimento automatico – dall'acquisizione dei dati alla distribuzione in produzione – diventa comprensibile attraverso una singola macchina: limitando l'ambito a ciò che un nodo fornisce e nega, i vincoli che governano ogni decisione di progettazione diventano visibili.
+
+    Quattro parti sviluppano progressivamente questa comprensione. La Parte I stabilisce le basi: il panorama dei paradigmi di distribuzione del ML e i loro vincoli fisici, il ciclo di vita del ML attraverso il quale tali vincoli devono propagarsi dalla definizione del problema al monitoraggio, e l'ingegneria dei dati come disciplina che limita sia ciò che un modello può apprendere sia la velocità con cui può farlo. La Parte II esamina come vengono costruiti i modelli: l'apparato computazionale delle reti neurali, le famiglie architetturali che codificano diversi bias induttivi, i compromessi tra i framework di ML e i meccanismi di un addestramento efficiente. La Parte III affronta l'ottimizzazione in presenza di vincoli di risorse: la selezione dei dati come problema di sistema, la compressione dei modelli tramite quantizzazione e potatura, l'accelerazione hardware dalle gerarchie di memoria ai tensori core e la metodologia di benchmarking per la valutazione comparativa. La Parte IV si concentra sulla produzione: distribuzione dei modelli, monitoraggio operativo e gestione del ciclo di vita, e pratiche di ingegneria responsabile.
+
+    In tutto il testo, il ragionamento quantitativo è lo strumento principale. Ogni decisione progettuale viene esaminata in termini di conseguenze misurabili – latenza, throughput, capacità di memoria ed energia – perché comprendere un sistema significa comprenderne i vincoli. I lettori acquisiranno la capacità di diagnosticare i colli di bottiglia del sistema, applicare tecniche di ottimizzazione basate sull'hardware e implementare i modelli in produzione con un solido giudizio ingegneristico. Adatto a studenti universitari avanzati e laureati in informatica e ingegneria, e a professionisti che desiderano una solida base teorica per la progettazione di sistemi di ML.
+
+  repo-url: https://github.com/harvard-edge/cs249r_book
+
+  page-footer:
+    left: |
+      Scritto, curato e redatto dal Prof. Vijay Janapa Reddi (Harvard University)
+    right: |
+      Realizzato con <a href="https://quarto.org/">Quarto</a>.
+
+  chapters:
+    # `type: book` requires the first chapter to be literally `index.qmd`.
+    # The build workflow creates it as a symlink to `index-vol1.qmd` per-job.
+    - index.qmd
+
+    # ==================================================
+    # Volume I Frontmatter
+    # ==================================================
+    - vol1/frontmatter/foreword_it.qmd
+    - vol1/frontmatter/author_note_it.qmd
+    - vol1/frontmatter/about_it.qmd
+    - vol1/frontmatter/acknowledgements_it.qmd
+    - vol1/frontmatter/ai_use_it.qmd
+    - vol1/frontmatter/notation_it.qmd
+
+    # ==================================================
+    # Introduction (frames the whole book)
+    # ==================================================
+    - vol1/01_introduction/01_introduction_it.qmd
+
+    # ==================================================
+    # Part I: Foundations
+    # ==================================================
+    - vol1/parts/foundations_principles_it.qmd
+    - vol1/02_system_paradigms/02_system_paradigms_it.qmd
+    - vol1/03_ml_lifecycle/03_ml_lifecycle_it.qmd
+    - vol1/04_data_engineering/04_data_engineering_it.qmd
+
+    # ==================================================
+    # Part II: Development
+    # ==================================================
+    - vol1/parts/build_principles.qmd
+    - vol1/05_nn_computation/05_nn_computation.qmd
+    - vol1/06_nn_architectures/06_nn_architectures.qmd
+    - vol1/07_frameworks/07_frameworks.qmd
+    - vol1/08_training/08_training.qmd
+
+    # ==================================================
+    # Part III: Optimization
+    # ==================================================
+    - vol1/parts/optimize_principles.qmd
+    - vol1/09_data_selection/09_data_selection.qmd
+    - vol1/10_model_compression/10_model_compression.qmd
+    - vol1/11_hw_acceleration/11_hw_acceleration.qmd
+    - vol1/12_benchmarking/12_benchmarking.qmd
+
+    # ==================================================
+    # Part IV: Deployment
+    # ==================================================
+    - vol1/parts/deploy_principles.qmd
+    - vol1/13_model_serving/13_model_serving.qmd
+    - vol1/14_ml_ops/14_ml_ops.qmd
+    - vol1/15_responsible_engr/15_responsible_engr.qmd
+    - vol1/16_conclusion/16_conclusion.qmd
+
+  # ==================================================
+  # Appendices (uses Appendix A, B, C... numbering)
+  # ==================================================
+  appendices:
+    - vol1/backmatter/appendix_dam.qmd         # A: D·A·M Taxonomy (diagnostic framework)
+    - vol1/backmatter/appendix_data.qmd        # B: Data Foundations
+    - vol1/backmatter/appendix_algorithm.qmd   # C: Algorithm Foundations
+    - vol1/backmatter/appendix_machine.qmd     # D: Machine Foundations
+    - vol1/backmatter/appendix_assumptions.qmd # E: System Assumptions (napkin-math reference)
+    - vol1/backmatter/glossary/glossary.qmd    # F: Glossary
+    - vol1/backmatter/references.qmd
+
+bibliography:
+  - references.bib
+
+citation: true
+license: CC-BY-NC-ND
+
+language: config/shared/base/crossref-labels_it.yml
+
+metadata-files:
+  - config/shared/base/crossref-labels_it.yml
+  - config/shared/base/custom-numbered-blocks_it.yml
+  - config/shared/base/execute-env.yml
+  - config/shared/base/diagram.yml
+  - config/shared/base/citation-style.yml
+  - config/shared/pdf/filters.yml
+  - config/shared/pdf/filter-metadata.yml
+  - config/shared/vol1/filter-metadata-paths.yml
+  - config/shared/pdf/custom-numbered-blocks-overrides.yml
+  - config/shared/pdf/titlepage-theme-common.yml
+  - config/shared/pdf/titlepage-pdf-common.yml
+  - config/shared/pdf/build-production-common.yml
+
+execute:
+  env:
+    PYTHONPATH: "..:../mlsysim"
+    MPLBACKEND: "Agg"
+
+editor:
+  render-on-save: true
+
+format:
+  titlepage-pdf:
+    # The designed cover is included by default. To omit it from a build:
+    # ./binder/binder build pdf --vol1 --no-cover
+    coverpage: true
+    coverpage-title: "Sistemi di Machine Learning"
+    coverpage-bg-image: "vol1/covers/cover-image-transparent-vol1.png"
+    coverpage-author: ["Vijay", "Janapa Reddi"]
+    coverpage-footer: "Introduzione ai"
+    coverpage-theme:
+        page-text-align: "left"
+        bg-image-left: "0.15\\paperwidth" #0.175
+        bg-image-bottom: 7 #8
+        bg-image-rotate: 0
+        bg-image-opacity: 1.0
+        header-style: "none"
+        date-style: "none"
+
+        footer-fontsize: 22
+        footer-left: "0.075\\paperwidth"
+        footer-bottom: "0.394\\paperwidth"
+        footer-width: "0.9\\paperwidth"
+        footer-align: "left"
+
+        title-fontsize: 60
+        title-left: "0.075\\paperwidth"
+        title-bottom: "0.330\\paperwidth"
+        title-width: "0.9\\paperwidth"
+
+        author-style: "plain"
+        author-sep: "newline"
+        author-fontsize: 25
+        author-align: "right"
+        author-bottom: "0.170\\paperwidth"
+        author-left: ".925\\paperwidth"
+        author-width: 3in
+
+    titlepage: true
+    titlepage-theme:
+      elements: [ "\\mlsysTitleBlock"]
+
+    lof: false
+    lot: false
+    lol: false
+    toc-depth: 2
+    toc-title: "Contenuti"
+    number-depth: 3
+    keep-tex: true  # Preserve .tex intermediate for inspection and debugging
+    latex-clean: false  # Keep .log/.aux so binder's log-based gates (missing glyphs, overfull boxes, crossref warnings) can read them
+    reference-location: document
+    citation-location: document
+    include-in-header:
+      - file: "vol1/tex/theme-colors.tex"
+      - file: "shared/tex/header-includes.tex"
+      - file: "vol1/tex/layout-fixes.tex"
+      - file: "vol1/tex/frontmatter_it.tex"   # frontmater-title pages styling
+      - text: |
+          \usepackage{needspace}
+          \usepackage{tikz}
+          \let\Needspace\needspace
+    include-before-body:
+      - file: "vol1/tex/before-body-includes.tex"
