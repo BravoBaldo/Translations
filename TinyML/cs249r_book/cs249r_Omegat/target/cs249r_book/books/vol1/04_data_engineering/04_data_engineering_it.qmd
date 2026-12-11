@@ -6,7 +6,7 @@ engine: jupyter
 notation-local: [\BoxMaximumHorizontalCoordinate, \BoxMaximumVerticalCoordinate, \BoxMinimumHorizontalCoordinate, \BoxMinimumVerticalCoordinate, \ChanceAnnotatorAgreement, \ComputeLimitedSampleRate, \DataDebtGrowthRate, \DataSupplyRate, \ElapsedPlanningPeriods, \FeatureUpdateTimestamp, \FormatEfficiency, \LabelCategoryIndex, \LaggedModelInput, \ObservedAnnotatorAgreement, \ObservedSignificanceLevel, \PredictiveEntropy, \ReferenceBinIndex, \StateOperation, \StepIoTime, \StoredSystemState, \TrainingFeatureMean, \TrainingFeatureStandardDeviation, \TrainingSampleThroughput]
 ---
 
-# Data Engineering {#sec-data-engineering}
+# Ingegneria dei Dati {#sec-data-engineering}
 
 ::: {layout-narrow}
 ::: {.column-margin}
@@ -44,7 +44,7 @@ notation-local: [\BoxMaximumHorizontalCoordinate, \BoxMaximumVerticalCoordinate,
 
 _Perché i dati di addestramento funzionano come codice sorgente in un sistema di machine learning?_
 
-In conventional software, programmers write logic that computers execute. In machine learning, programmers write optimization procedures that extract operational logic from data. This inversion makes training data resemble source code: changing it can change the learned system when the model is retrained, even if no traditional code changes. Yet data rarely receives the review, testing, and version control that even a one-line code change routinely receives. Subtle labeling inconsistencies can induce behavioral inconsistencies; missing edge cases can leave corresponding failures unmeasured; historical biases can propagate into learned behavior. A model trained only on that dataset cannot infer task-relevant evidence absent from it, and systematic label errors can shape what it learns. Unlike traditional source code, which sits inert until a programmer modifies it, the operating distribution can shift as the world changes, potentially changing production performance even when nothing in the codebase has been touched. Data engineering can consume substantial project effort, often more than modeling itself, because the work is consequential. A labeling error caught at collection costs a relabel; the same error found after deployment can cost a retraining run, an incident investigation, and the trust of the people the system failed. Every decision in the data pipeline (what to collect, how to label, when to filter, how to split) propagates forward to constrain model architecture, training dynamics, and deployment viability. Data engineering is therefore not preprocessing but programming in a different language, one where quality control, versioning, and monitoring determine whether the compiled system works today and continues working tomorrow. In D·A·M terms, data overlaps both the algorithm and the machine; it bounds what the model can learn, and the pipeline that delivers it bounds how fast the machine can learn it.
+Nel software convenzionale, i programmatori scrivono la logica che i computer eseguono. Nell'apprendimento automatico, i programmatori scrivono procedure di ottimizzazione che estraggono la logica operativa dai dati. Questa inversione fa sì che i dati di addestramento assomiglino al codice sorgente: modificarli può cambiare il sistema appreso quando il modello viene riaddestrato, anche se non ci sono modifiche al codice tradizionale. Eppure i dati raramente ricevono la revisione, il test e il controllo di versione che anche una singola modifica al codice riceve di routine. Sottili incongruenze nell'etichettatura possono indurre incongruenze comportamentali; la mancanza di casi limite può lasciare i corrispondenti errori non misurati; i pregiudizi storici possono propagarsi nel comportamento appreso. Un modello addestrato solo su quel dataset non può inferire prove rilevanti per il compito che non sono presenti in esso, e gli errori sistematici di etichettatura possono influenzare ciò che apprende. A differenza del codice sorgente tradizionale, che rimane inerte finché un programmatore non lo modifica, la distribuzione operativa può cambiare al variare del mondo, potenzialmente modificando le prestazioni di produzione anche quando nulla nel codebase è stato toccato. L'ingegneria dei dati può richiedere uno sforzo di progetto considerevole, spesso maggiore della modellazione stessa, perché il lavoro è determinante. Un errore di etichettatura rilevato in fase di raccolta costa una nuova etichettatura; Lo stesso errore riscontrato dopo l'implementazione può comportare un nuovo ciclo di addestramento, un'indagine sull'incidente e la perdita di fiducia da parte degli utenti che il sistema ha deluso. Ogni decisione nella pipeline dei dati (cosa raccogliere, come etichettare, quando filtrare, come suddividere) si propaga in avanti, vincolando l'architettura del modello, le dinamiche di addestramento e la fattibilità dell'implementazione. L'ingegneria dei dati non è quindi pre-elaborazione, ma programmazione in un linguaggio diverso, in cui il controllo qualità, il versioning e il monitoraggio determinano se il sistema compilato funziona oggi e continuerà a funzionare domani. In termini di D·A·M, i dati si sovrappongono sia all'algoritmo che alla macchina; limitano ciò che il modello può apprendere e la pipeline che li fornisce limita la velocità con cui la macchina può apprendere.
 
 ::: {.content-visible when-format="pdf"}
 
@@ -2762,7 +2762,7 @@ class DataEngineeringCostConstants:
 \renewcommand{\arraystretch}{1.35}
 ```
 
-| **Operation** | **Cost** | **Note** |
+| [fuzzy]**Operazioni** | **Cost** | **Note** |
 |:-----------------------------|:-----------------------------------------------------------------------:|:-----------------------|
 | **Crowdsourced image label** | `{python} DataEngineeringCostConstants.labeling_cost_crowd_range_str` | Simple classification |
 | **Bounding box annotation** | `{python} DataEngineeringCostConstants.labeling_cost_box_range_str` | Per box, simple scenes |
@@ -2810,7 +2810,7 @@ class DataEngineeringTimeConstants:
     labeling_weeks_range_str = fmt_time_range(labeling_time_low, labeling_time_high, "week", precision=0, style="word")
 ```
 
-| **Operation** | **Duration** | **Collo di Bottiglia** |
+| [fuzzy]**Operazioni** | **Duration** | **Collo di Bottiglia** |
 |:-----------------------------------|:----------------------------------------------------------------:|:------------------------------------|
 | **Label 1M images (crowdsourced)** | `{python} DataEngineeringTimeConstants.labeling_weeks_range_str` | Annotation throughput |
 | **Train ResNet-50 on ImageNet** | `{python} LabelingComputeRatio.train_hours_str` | Compute (8$\times$ A100, optimized) |
@@ -3899,7 +3899,7 @@ class EnergyAccessCosts:
 
 Extending the memory-wall analysis of @sec-ml-systems-deployment-spectrum-71be off the chip shows the same energy ladder across the data pipeline: *moving one 32-bit value costs roughly `{python} EnergyAccessCosts.dram_mult_str` to `{python} EnergyAccessCosts.network_mult_str` as much energy as the table's FP32 multiply*, with the multiplier rising at every tier beyond the processor. Here, the question is how much energy the information flow from external storage and networks already consumes before the model computes, at each level of the memory and storage hierarchy (@tbl-energy-movement-cost).
 
-| **Operation** | **Energy (pJ)** | **Relative Cost** |
+| [fuzzy]**Operazioni** | **Energy (pJ)** | **Relative Cost** |
 |:--------------------------------|:-------------------------------------------------:|:-----------------------------------------------:|
 | **32-bit FP Multiply** | `{python} EnergyAccessCosts.energy_flop_fp32_str` | 1$\times$ |
 | **DRAM Memory Access (32-bit)** | `{python} EnergyAccessCosts.energy_dram_str` | `{python} EnergyAccessCosts.dram_mult_str` |
