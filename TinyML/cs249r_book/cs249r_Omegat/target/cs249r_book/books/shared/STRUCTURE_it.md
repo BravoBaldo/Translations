@@ -108,9 +108,9 @@ e `binder/tests/test_content_structure.py` lo impone.
 |  | backmatter | `backmatter/appendix_assumptions.qmd` |
 |  | backmatter | `backmatter/glossary/glossary.qmd` |
 
-## Volume III: Agentic Machine Learning Systems (`vol3`)
+## Volume III: Sistemi di Machine Learning Agentici (`vol3`)
 
-23 chapters. Reading order:
+23 capitoli. Ordine di lettura:
 
 | # | Kind | Path |
 |---:|---|---|
@@ -155,9 +155,9 @@ e `binder/tests/test_content_structure.py` lo impone.
 | 23 | capitolo | `appendices/app_c_failure_taxonomy.qmd` |
 |  | backmatter | `backmatter/glossary/glossary.qmd` |
 
-## Volume IV: Physical AI Systems (`vol4`)
+## Volume IV: Sistemi di IA Fisica (`vol4`)
 
-18 chapters. Reading order:
+18 capitoli. Ordine di lettura:
 
 | # | Kind | Path |
 |---:|---|---|
